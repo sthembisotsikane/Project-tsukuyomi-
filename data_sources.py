@@ -23,7 +23,7 @@ LEAGUES = {
     "Turkish Super Lig": "TUR_1_super-lig",
     "Primeira Liga": "POR_1_primeira-liga",
     "Eredivisie": "NED_1_eredivisie",
-    "Saudi Pro League": None,
+    "Saudi Pro League": "SAU_1_pro-league",
 }
 
 ALIASES = {
