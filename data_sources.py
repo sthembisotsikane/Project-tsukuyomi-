@@ -2,7 +2,11 @@
 """Multi-league data loading for Project Tsukuyomi V1.9."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
+import streamlit as st
+
 
 BASE_URL = (
     "https://raw.githubusercontent.com/"
@@ -10,6 +14,10 @@ BASE_URL = (
 )
 
 SEASON = "2627"
+PREVIOUS_SEASON = "2526"
+
+ROOT = Path(__file__).resolve().parent
+HISTORY_DIR = ROOT / "data" / "history"
 
 LEAGUES = {
     "English Premier League": "ENG_1_premier-league",
@@ -31,7 +39,9 @@ ALIASES = {
     "Man Utd": "Man United",
 }
 
-CANONICAL = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"]
+CANONICAL = [
+    "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"
+]
 
 
 def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
@@ -64,13 +74,13 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
         out["Date"], errors="coerce", dayfirst=False
     )
 
-    out["HomeTeam"] = (
-        out["HomeTeam"].astype("string").str.strip().replace(ALIASES)
-    )
-
-    out["AwayTeam"] = (
-        out["AwayTeam"].astype("string").str.strip().replace(ALIASES)
-    )
+    for col in ["HomeTeam", "AwayTeam"]:
+        out[col] = (
+            out[col]
+            .astype("string")
+            .str.strip()
+            .replace(ALIASES)
+        )
 
     out["FTHG"] = pd.to_numeric(out["FTHG"], errors="coerce")
     out["FTAG"] = pd.to_numeric(out["FTAG"], errors="coerce")
@@ -96,66 +106,104 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+@st.cache_data(ttl=21600, show_spinner=False)
+def _download_current(url: str) -> pd.DataFrame:
+    """Cache current-season downloads for six hours."""
+
+    return pd.read_csv(url)
+
+
 def fetch_current_data(league: str) -> pd.DataFrame:
-    """Fetch current-season completed results for a selected league."""
+    """Fetch completed current-season results."""
 
     if league not in LEAGUES:
         raise ValueError(f"Unknown league: {league}")
 
     folder = LEAGUES[league]
 
-    if folder is None:
-        raise ValueError(
-            f"Automatic data source has not been verified for {league}. "
-            "Please upload its results CSV manually."
-        )
-
-    url = f"{BASE_URL}/{folder}/results_{SEASON}.csv"
+    url = (
+        f"{BASE_URL}/{folder}/"
+        f"results_{SEASON}.csv"
+    )
 
     try:
-        raw = pd.read_csv(url)
+        raw = _download_current(url)
+        current = normalize_csv(raw)
+
     except Exception as exc:
         raise RuntimeError(
             f"Could not download {league} results: {exc}"
         ) from exc
 
-    current = normalize_csv(raw)
-
     if current.empty:
         raise ValueError(
-            f"No valid completed results were found for {league}."
+            f"No valid completed results found for {league}."
         )
 
     return current
 
 
+def load_previous_data(league: str) -> pd.DataFrame | None:
+    """
+    Load permanently stored historical results.
+
+    Expected location:
+    data/history/LEAGUE_CODE_2526.csv
+    """
+
+    if league not in LEAGUES:
+        raise ValueError(f"Unknown league: {league}")
+
+    folder = LEAGUES[league]
+
+    path = (
+        HISTORY_DIR
+        / f"{folder}_{PREVIOUS_SEASON}.csv"
+    )
+
+    if not path.exists():
+        return None
+
+    try:
+        previous = normalize_csv(pd.read_csv(path))
+
+    except Exception as exc:
+        raise RuntimeError(
+            f"Historical data error for {league}: {exc}"
+        ) from exc
+
+    if previous.empty:
+        raise ValueError(
+            f"Historical data for {league} is empty."
+        )
+
+    return previous
+
+
 def fetch_automatic_data(league: str):
     """
-    Return previous and current season datasets.
-
-    Previous-season data remains manual until a reliable,
-    verified historical source is configured.
+    Return historical and current-season datasets.
+    Historical data is loaded from permanent local storage.
     """
 
+    previous = load_previous_data(league)
     current = fetch_current_data(league)
-
-    previous = None
 
     return previous, current
 
 
 def merge_uploaded(
     base: pd.DataFrame,
-    uploaded: pd.DataFrame | None
+    uploaded: pd.DataFrame | None,
 ) -> pd.DataFrame:
-    """Uploaded results take precedence over duplicate fixtures."""
+    """Uploaded corrections take precedence over duplicates."""
 
     if uploaded is None or uploaded.empty:
         return base.copy()
 
     combined = pd.concat(
         [base, normalize_csv(uploaded)],
-        ignore_index=True
+        ignore_index=True,
     )
 
     return (
@@ -165,3 +213,4 @@ def merge_uploaded(
         .sort_values(["Date", "HomeTeam", "AwayTeam"])
         .reset_index(drop=True)
     )
+    
