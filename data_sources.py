@@ -1,5 +1,5 @@
-
 """Multi-league data loading for Project Tsukuyomi V1.9."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -19,11 +19,13 @@ PREVIOUS_SEASON = "2526"
 ROOT = Path(__file__).resolve().parent
 HISTORY_DIR = ROOT / "data" / "history"
 
+
 LEAGUES = {
     "English Premier League": "ENG_1_premier-league",
     "English Championship": "ENG_2_championship",
     "Bundesliga": "GER_1_bundesliga",
     "Bundesliga 2": "GER_2_2-bundesliga",
+    "Saudi Pro League": "SAU_1_pro-league",
     "Serie A": "ITA_1_serie-a",
     "La Liga": "ESP_1_la-liga",
     "French Ligue 1": "FRA_1_ligue-1",
@@ -31,16 +33,21 @@ LEAGUES = {
     "Turkish Super Lig": "TUR_1_super-lig",
     "Primeira Liga": "POR_1_primeira-liga",
     "Eredivisie": "NED_1_eredivisie",
-    "Saudi Pro League": "SAU_1_pro-league",
 }
+
 
 ALIASES = {
     "Spurs": "Tottenham",
     "Man Utd": "Man United",
 }
 
+
 CANONICAL = [
-    "Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"
+    "Date",
+    "HomeTeam",
+    "AwayTeam",
+    "FTHG",
+    "FTAG",
 ]
 
 
@@ -71,7 +78,9 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
     out = out[CANONICAL].copy()
 
     out["Date"] = pd.to_datetime(
-        out["Date"], errors="coerce", dayfirst=False
+        out["Date"],
+        errors="coerce",
+        dayfirst=True,
     )
 
     for col in ["HomeTeam", "AwayTeam"]:
@@ -82,8 +91,13 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
             .replace(ALIASES)
         )
 
-    out["FTHG"] = pd.to_numeric(out["FTHG"], errors="coerce")
-    out["FTAG"] = pd.to_numeric(out["FTAG"], errors="coerce")
+    out["FTHG"] = pd.to_numeric(
+        out["FTHG"], errors="coerce"
+    )
+
+    out["FTAG"] = pd.to_numeric(
+        out["FTAG"], errors="coerce"
+    )
 
     out = out.dropna(subset=CANONICAL)
 
@@ -99,9 +113,12 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
 
     return (
         out.drop_duplicates(
-            ["Date", "HomeTeam", "AwayTeam"], keep="last"
+            ["Date", "HomeTeam", "AwayTeam"],
+            keep="last",
         )
-        .sort_values(["Date", "HomeTeam", "AwayTeam"])
+        .sort_values(
+            ["Date", "HomeTeam", "AwayTeam"]
+        )
         .reset_index(drop=True)
     )
 
@@ -143,23 +160,8 @@ def fetch_current_data(league: str) -> pd.DataFrame:
     return current
 
 
-if not path.exists():
-    available = (
-        sorted(p.name for p in HISTORY_DIR.glob("*.csv"))
-        if HISTORY_DIR.exists()
-        else "History folder not found"
-    )
-
-    raise FileNotFoundError(
-        f"Expected file: {path} | "
-        f"Files found: {available}"
-    )
-    """
-    Load permanently stored historical results.
-
-    Expected location:
-    data/history/LEAGUE_CODE_2526.csv
-    """
+def load_previous_data(league: str) -> pd.DataFrame | None:
+    """Load historical results from data/history."""
 
     if league not in LEAGUES:
         raise ValueError(f"Unknown league: {league}")
@@ -172,19 +174,12 @@ if not path.exists():
     )
 
     if not path.exists():
-    available = (
-        sorted(p.name for p in HISTORY_DIR.glob("*.csv"))
-        if HISTORY_DIR.exists()
-        else "History folder not found"
-    )
-
-    raise FileNotFoundError(
-        f"Expected file: {path} | "
-        f"Files found: {available}"
-    )
+        return None
 
     try:
-        previous = normalize_csv(pd.read_csv(path))
+        previous = normalize_csv(
+            pd.read_csv(path)
+        )
 
     except Exception as exc:
         raise RuntimeError(
@@ -200,10 +195,7 @@ if not path.exists():
 
 
 def fetch_automatic_data(league: str):
-    """
-    Return historical and current-season datasets.
-    Historical data is loaded from permanent local storage.
-    """
+    """Return historical and current-season datasets."""
 
     previous = load_previous_data(league)
     current = fetch_current_data(league)
@@ -215,21 +207,26 @@ def merge_uploaded(
     base: pd.DataFrame,
     uploaded: pd.DataFrame | None,
 ) -> pd.DataFrame:
-    """Uploaded corrections take precedence over duplicates."""
+    """Merge uploaded corrections with existing results."""
 
     if uploaded is None or uploaded.empty:
         return base.copy()
 
     combined = pd.concat(
-        [base, normalize_csv(uploaded)],
+        [
+            base,
+            normalize_csv(uploaded),
+        ],
         ignore_index=True,
     )
 
     return (
         combined.drop_duplicates(
-            ["Date", "HomeTeam", "AwayTeam"], keep="last"
+            ["Date", "HomeTeam", "AwayTeam"],
+            keep="last",
         )
-        .sort_values(["Date", "HomeTeam", "AwayTeam"])
+        .sort_values(
+            ["Date", "HomeTeam", "AwayTeam"]
+        )
         .reset_index(drop=True)
-    )
-    
+        )
