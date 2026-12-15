@@ -143,7 +143,17 @@ def fetch_current_data(league: str) -> pd.DataFrame:
     return current
 
 
-def load_previous_data(league: str) -> pd.DataFrame | None:
+if not path.exists():
+    available = (
+        sorted(p.name for p in HISTORY_DIR.glob("*.csv"))
+        if HISTORY_DIR.exists()
+        else "History folder not found"
+    )
+
+    raise FileNotFoundError(
+        f"Expected file: {path} | "
+        f"Files found: {available}"
+    )
     """
     Load permanently stored historical results.
 
