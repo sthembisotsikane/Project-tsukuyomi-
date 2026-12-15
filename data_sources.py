@@ -162,7 +162,16 @@ def load_previous_data(league: str) -> pd.DataFrame | None:
     )
 
     if not path.exists():
-        return None
+    available = (
+        sorted(p.name for p in HISTORY_DIR.glob("*.csv"))
+        if HISTORY_DIR.exists()
+        else "History folder not found"
+    )
+
+    raise FileNotFoundError(
+        f"Expected file: {path} | "
+        f"Files found: {available}"
+    )
 
     try:
         previous = normalize_csv(pd.read_csv(path))
