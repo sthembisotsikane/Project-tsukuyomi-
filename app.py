@@ -110,40 +110,59 @@ if source_mode == "Automatic current + manual history":
 
 
 # --------------------------------------------------
-# 3. HISTORICAL DATA UPLOAD
+
+# --------------------------------------------------
+# 3. HISTORICAL DATA
 # --------------------------------------------------
 
-st.subheader("2. Historical and current-season datasets")
+st.subheader("2. Historical dataset")
 
-st.markdown(
-    "**Previous-season results are required to establish "
-    "the V1.9 historical goal baselines.**"
-)
+if previous is not None:
+    st.success(
+        f"Saved historical data loaded automatically: "
+        f"{len(previous)} matches."
+    )
 
-up_prev = st.file_uploader(
-    "Upload previous-season results CSV",
-    type=["csv"],
-    key=f"previous_{league}",
-)
-
-if up_prev is not None:
-
-    try:
-        previous = normalize_csv(
-            pd.read_csv(up_prev)
+    with st.expander("Optional: replace historical data manually"):
+        up_prev = st.file_uploader(
+            "Upload replacement historical CSV",
+            type=["csv"],
+            key=f"previous_{league}",
         )
 
-        st.success(
-            f"Historical data loaded: {len(previous)} matches."
-        )
+        if up_prev is not None:
+            try:
+                previous = normalize_csv(
+                    pd.read_csv(up_prev)
+                )
+                st.success(
+                    f"Replacement loaded: {len(previous)} matches."
+                )
+            except Exception as exc:
+                st.error(f"Historical CSV error: {exc}")
 
-    except Exception as exc:
+else:
+    st.warning(
+        f"No saved historical file found for {league}."
+    )
 
-        previous = None
+    up_prev = st.file_uploader(
+        "Upload previous-season results CSV",
+        type=["csv"],
+        key=f"previous_{league}",
+    )
 
-        st.error(
-            f"Historical CSV error: {exc}"
-        )
+    if up_prev is not None:
+        try:
+            previous = normalize_csv(
+                pd.read_csv(up_prev)
+            )
+            st.success(
+                f"Historical data loaded: {len(previous)} matches."
+            )
+        except Exception as exc:
+            previous = None
+            st.error(f"Historical CSV error: {exc}")
 
 
 # --------------------------------------------------
