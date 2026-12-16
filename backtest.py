@@ -29,17 +29,7 @@ def run_backtest(previous, current):
             current["Date"] == match_date
         ]
 
-        historical = pd.concat(
-            [previous, past_matches],
-            ignore_index=True
-        )
-
-        engine = TsukuyomiV19(
-            previous=historical,
-            current=pd.DataFrame(
-                columns=historical.columns
-            )
-        )
+        
 
         for _, match in matchday.iterrows():
 
@@ -47,6 +37,9 @@ def run_backtest(previous, current):
                 result = engine.predict(
                     match["HomeTeam"],
                     match["AwayTeam"]
+                )engine = TsukuyomiV19(
+    previous=previous,
+    current=past_matches
                 )
 
                 result["Date"] = match_date
