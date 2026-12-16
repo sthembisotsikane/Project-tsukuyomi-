@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 
 import numpy as np
 import pandas as pd
@@ -75,18 +76,15 @@ class TsukuyomiV19:
         if self.baseline_home <= 0 or self.baseline_away <= 0:
             raise ValueError("Invalid league goal averages.")
 
-        teams = set(self.previous["HomeTeam"]) | set(self.previous["AwayTeam"])
-        teams |= set(self.current["HomeTeam"]) | set(self.current["AwayTeam"])
+        teams = (
+            set(self.previous["HomeTeam"])
+            | set(self.previous["AwayTeam"])
+            | set(self.current["HomeTeam"])
+            | set(self.current["AwayTeam"])
+        )
 
         self.stats = {
-            team: {
-                "home_played": 0,
-                "home_scored": 0.0,
-                "home_conceded": 0.0,
-                "away_played": 0,
-                "away_scored": 0.0,
-                "away_conceded": 0.0,
-            }
+            team: self._empty_team_stats()
             for team in teams
         }
 
@@ -176,8 +174,6 @@ class TsukuyomiV19:
                 away["conceded"] / away["played"]
             ) / feeder_home_avg
 
-            # Conservative five-match-equivalent translated profile.
-            # This is a starting prior, not five actual destination matches.
             weight = PRIOR_MATCHES
 
             self.stats[team]["home_played"] = weight
@@ -196,6 +192,18 @@ class TsukuyomiV19:
                 weight * self.baseline_home * away_defence
             )
 
+    @staticmethod
+    def _empty_team_stats():
+
+        return {
+            "home_played": 0,
+            "home_scored": 0.0,
+            "home_conceded": 0.0,
+            "away_played": 0,
+            "away_scored": 0.0,
+            "away_conceded": 0.0,
+        }
+
     def update_team(self, home, away, home_goals, away_goals):
 
         if home not in self.stats:
@@ -211,18 +219,6 @@ class TsukuyomiV19:
         self.stats[away]["away_played"] += 1
         self.stats[away]["away_scored"] += float(away_goals)
         self.stats[away]["away_conceded"] += float(home_goals)
-
-    @staticmethod
-    def _empty_team_stats():
-
-        return {
-            "home_played": 0,
-            "home_scored": 0.0,
-            "home_conceded": 0.0,
-            "away_played": 0,
-            "away_scored": 0.0,
-            "away_conceded": 0.0,
-        }
 
     def calculate_xg(self, home_team, away_team):
 
@@ -255,13 +251,8 @@ class TsukuyomiV19:
             / (away["away_played"] + PRIOR_MATCHES)
         ) / self.baseline_home
 
-        home_xg = (
-            self.baseline_home * home_attack * away_defence
-        )
-
-        away_xg = (
-            self.baseline_away * away_attack * home_defence
-        )
+        home_xg = self.baseline_home * home_attack * away_defence
+        away_xg = self.baseline_away * away_attack * home_defence
 
         return max(home_xg, 0.01), max(away_xg, 0.01)
 
@@ -269,9 +260,9 @@ class TsukuyomiV19:
     def _poisson_probability(goals, expected_goals):
 
         return (
-            np.exp(-expected_goals)
+            math.exp(-expected_goals)
             * expected_goals ** goals
-            / np.math.factorial(goals)
+            / math.factorial(goals)
         )
 
     def predict(self, home_team, away_team):
@@ -316,9 +307,7 @@ class TsukuyomiV19:
             )
         )
 
-        btts_yes = float(
-            matrix[1:, 1:].sum()
-        )
+        btts_yes = float(matrix[1:, 1:].sum())
 
         most_likely = max(
             [
@@ -341,5 +330,5 @@ class TsukuyomiV19:
             "under_3_5": round(under_35, 4),
             "btts_yes": round(btts_yes, 4),
             "most_likely": most_likely,
-    }
+            }
         
