@@ -230,43 +230,46 @@ st.sidebar.caption(
 
 
 # --------------------------------------------------
-# PROMOTION FEEDER DATA
+# MAIN APPLICATION
 # --------------------------------------------------
-
-promoted_previous = None
 
 try:
-    promoted_previous = fetch_feeder_data(
-        selected_league
-    )
 
-except Exception as error:
-    st.warning(
-        f"Promotion feeder data could not be loaded: {error}"
-    )
+    # ----------------------------------------------
+    # PROMOTION FEEDER DATA
+    # ----------------------------------------------
 
-if (
-    promoted_previous is not None
-    and not promoted_previous.empty
-):
-    st.sidebar.success(
-        "Promotion bridge: feeder history loaded."
-    )
-else:
-    st.sidebar.info(
-        "Promotion bridge: no feeder history assigned "
-        "to this competition."
-    )
+    promoted_previous = None
 
+    try:
+        promoted_previous = fetch_feeder_data(
+            selected_league
+        )
 
-# --------------------------------------------------
-# DATA LOADING
-# --------------------------------------------------
+    except Exception as error:
+        st.warning(
+            f"Promotion feeder data could not be loaded: {error}"
+        )
 
-previous = None
-current = None
+    if (
+        promoted_previous is not None
+        and not promoted_previous.empty
+    ):
+        st.sidebar.success(
+            "Promotion bridge: feeder history loaded."
+        )
+    else:
+        st.sidebar.info(
+            "Promotion bridge: no feeder history assigned "
+            "to this competition."
+        )
 
-try:
+    # ----------------------------------------------
+    # DATA LOADING
+    # ----------------------------------------------
+
+    previous = None
+    current = None
 
     if data_mode == "Automatic":
 
@@ -330,9 +333,9 @@ try:
                 pd.read_csv(current_file)
             )
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # DATA VALIDATION
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     if previous is None or current is None:
 
@@ -381,9 +384,9 @@ try:
 
         st.stop()
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # DATA INTEGRITY
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     st.divider()
     st.subheader("📊 Data Integrity")
@@ -422,9 +425,9 @@ try:
             int(duplicate_count),
         )
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # TEAM COVERAGE
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     teams = sorted(
         set(current["HomeTeam"].dropna())
@@ -438,9 +441,9 @@ try:
         "in the current-season dataset."
     )
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     st.divider()
     st.subheader("🌉 Promotion Bridge Diagnostics")
@@ -507,9 +510,9 @@ try:
 
         st.exception(error)
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # BACKTESTING LABORATORY
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     st.divider()
     st.subheader("🧪 Backtesting Laboratory")
@@ -553,9 +556,9 @@ try:
                 "Historical backtest and diagnostics completed."
             )
 
-            # ------------------------------------------
+            # --------------------------------------
             # BACKTEST PERFORMANCE
-            # ------------------------------------------
+            # --------------------------------------
 
             st.markdown("### Backtest Performance")
 
@@ -606,9 +609,9 @@ try:
                 "Zero represents perfect predictions."
             )
 
-            # ------------------------------------------
-            # DIAGNOSTICS
-            # ------------------------------------------
+            # --------------------------------------
+            # PREDICTION DIAGNOSTICS
+            # --------------------------------------
 
             st.divider()
             st.markdown("## 🔬 Prediction Diagnostics")
@@ -718,9 +721,9 @@ try:
 
             st.exception(error)
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # FIXTURE SELECTION
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     st.divider()
     st.subheader("🔮 Match Prediction")
@@ -756,9 +759,9 @@ try:
             key="away_team",
         )
 
-    # --------------------------------------------------
+    # ----------------------------------------------
     # PREDICTION ENGINE
-    # --------------------------------------------------
+    # ----------------------------------------------
 
     if st.button(
         "🌙 ANALYSE FIXTURE",
@@ -785,9 +788,9 @@ try:
             st.divider()
             st.subheader("📈 Prediction Results")
 
-            # ------------------------------------------
+            # --------------------------------------
             # 1X2 PROBABILITIES
-            # ------------------------------------------
+            # --------------------------------------
 
             st.markdown(
                 "### Match Result Probabilities"
@@ -813,9 +816,9 @@ try:
                     f"{result['away_win'] * 100:.2f}%",
                 )
 
-            # ------------------------------------------
+            # --------------------------------------
             # EXPECTED GOALS
-            # ------------------------------------------
+            # --------------------------------------
 
             st.markdown("### Expected Goals")
 
@@ -839,9 +842,9 @@ try:
                     f"{result['home_xg'] + result['away_xg']:.2f}",
                 )
 
-            # ------------------------------------------
+            # --------------------------------------
             # GOAL MARKETS
-            # ------------------------------------------
+            # --------------------------------------
 
             st.markdown("### Goal Markets")
 
@@ -869,10 +872,4 @@ try:
 
             st.success(
                 result["most_likely"]
-            )
-
-            st.caption(
-                "Probabilities are model estimates, not guarantees."
-            )
-
-        except Exception as
+          
