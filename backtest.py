@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from tsukuyomi_engine import TsukuyomiV19
@@ -19,374 +20,390 @@ REQUIRED_COLUMNS = [
 
 def prepare_data(df, label):
 
+    if df is None or df.empty:
+        raise ValueError(f"{label} data is empty.")
+
+    data = df.copy()
+
     missing = [
-        col for col in REQUIRED_COLUMNS
-        if col not in df.columns
+        column for column in REQUIRED_COLUMNS
+        if column not in data.columns
     ]
 
     if missing:
         raise ValueError(
-            f"{label} data is missing: {', '.join(missing)}"
+            f"{label} is missing columns: {', '.join(missing)}"
         )
 
-    data = df[REQUIRED_COLUMNS].copy()
-
-    data["Date"] = pd.to_datetime(
-        data["Date"],
-        errors="coerce"
-    )
-
-    data["FTHG"] = pd.to_numeric(
-        data["FTHG"],
-        errors="coerce"
-    )
-
-    data["FTAG"] = pd.to_numeric(
-        data["FTAG"],
-        errors="coerce"
-    )
+    data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
+    data["FTHG"] = pd.to_numeric(data["FTHG"], errors="coerce")
+    data["FTAG"] = pd.to_numeric(data["FTAG"], errors="coerce")
 
     data = data.dropna(subset=REQUIRED_COLUMNS)
 
+    data["HomeTeam"] = data["HomeTeam"].astype(str).str.strip()
+    data["AwayTeam"] = data["AwayTeam"].astype(str).str.strip()
+
     data = data[
-        (data["FTHG"] >= 0) &
-        (data["FTAG"] >= 0)
+        (data["HomeTeam"] != "")
+        & (data["AwayTeam"] != "")
+        & (data["FTHG"] >= 0)
+        & (data["FTAG"] >= 0)
     ]
 
-    data["FTHG"] = data["FTHG"].astype(int)
-    data["FTAG"] = data["FTAG"].astype(int)
-
     data = data.drop_duplicates(
-        ["Date", "HomeTeam", "AwayTeam"],
-        keep="last"
+        subset=["Date", "HomeTeam", "AwayTeam"]
     )
 
     return data.sort_values("Date").reset_index(drop=True)
 
 
-def run_backtest(previous, current):
+def get_actual_result(home_goals, away_goals):
 
-    previous = prepare_data(previous, "Previous-season")
-    current = prepare_data(current, "Current-season")
+    if home_goals > away_goals:
+        return "Home"
 
-    if previous.empty:
-        raise ValueError("Previous-season data is empty.")
+    if home_goals < away_goals:
+        return "Away"
 
-    if current.empty:
-        raise ValueError("Current-season data is empty.")
+    return "Draw"
 
-    predictions = []
-    skipped = []
 
-    match_dates = sorted(
-        current["Date"].drop_duplicates()
-    )
+def run_backtest(previous, current, promoted_previous=None):
+
+    previous = prepare_data(previous, "Previous season")
+    current = prepare_data(current, "Current season")
+
+    if promoted_previous is None:
+        promoted_previous = pd.DataFrame(columns=REQUIRED_COLUMNS)
+    else:
+        promoted_previous = prepare_data(
+            promoted_previous,
+            "Promotion feeder history",
+        )
+
+    results = []
+    skipped_fixtures = []
+
+    match_dates = sorted(current["Date"].unique())
 
     for match_date in match_dates:
 
+        # Only matches completed before this matchday are available.
+        # This prevents future-result leakage.
         past_matches = current[
             current["Date"] < match_date
-        ]
+        ].copy()
 
         matchday = current[
             current["Date"] == match_date
-        ]
+        ].copy()
 
-        engine = TsukuyomiV19(
-            previous=previous,
-            current=past_matches
+        # Include teams appearing on this matchday so promoted clubs
+        # can receive feeder-league starting information before
+        # playing their first destination-league fixture.
+        matchday_teams = (
+            set(matchday["HomeTeam"])
+            | set(matchday["AwayTeam"])
         )
 
-        for _, match in matchday.iterrows():
+        try:
+            engine = TsukuyomiV19(
+                previous=previous,
+                current=past_matches,
+                promoted_previous=promoted_previous,
+                promoted_teams=list(matchday_teams),
+            )
 
-            try:
+        except Exception as error:
 
-                result = engine.predict(
-                    str(match["HomeTeam"]),
-                    str(match["AwayTeam"])
-                )
-
-                actual_home = int(match["FTHG"])
-                actual_away = int(match["FTAG"])
-
-                if actual_home > actual_away:
-                    actual_result = "Home win"
-                elif actual_home == actual_away:
-                    actual_result = "Draw"
-                else:
-                    actual_result = "Away win"
-
-                result.update({
-                    "Date": match_date,
-                    "Actual_Home": actual_home,
-                    "Actual_Away": actual_away,
-                    "Actual_Result": actual_result,
-                    "Actual_Over25": (
-                        actual_home + actual_away > 2
-                    ),
-                    "Actual_Under35": (
-                        actual_home + actual_away < 4
-                    ),
-                    "Actual_BTTS": (
-                        actual_home > 0 and actual_away > 0
-                    ),
-                })
-
-                predictions.append(result)
-
-            except ValueError as error:
-
-                skipped.append({
-                    "Date": match_date,
+            for _, match in matchday.iterrows():
+                skipped_fixtures.append({
+                    "Date": match["Date"],
                     "HomeTeam": match["HomeTeam"],
                     "AwayTeam": match["AwayTeam"],
                     "Reason": str(error),
                 })
 
-    results = pd.DataFrame(predictions)
+            continue
 
-    # Keep skipped fixture information attached
-    # to this backtest result.
-    results.attrs["skipped_fixtures"] = skipped
+        for _, match in matchday.iterrows():
 
-    return results
+            home_team = match["HomeTeam"]
+            away_team = match["AwayTeam"]
+
+            try:
+
+                prediction = engine.predict(
+                    home_team,
+                    away_team,
+                )
+
+                prediction["Date"] = match["Date"]
+
+                prediction["Actual_Home"] = int(match["FTHG"])
+                prediction["Actual_Away"] = int(match["FTAG"])
+
+                prediction["Actual_Result"] = get_actual_result(
+                    match["FTHG"],
+                    match["FTAG"],
+                )
+
+                results.append(prediction)
+
+            except ValueError as error:
+
+                skipped_fixtures.append({
+                    "Date": match["Date"],
+                    "HomeTeam": home_team,
+                    "AwayTeam": away_team,
+                    "Reason": str(error),
+                })
+
+    results_df = pd.DataFrame(results)
+
+    if not results_df.empty:
+
+        results_df = results_df.sort_values(
+            "Date"
+        ).reset_index(drop=True)
+
+    results_df.attrs["skipped_fixtures"] = skipped_fixtures
+
+    return results_df
 
 
 def evaluate_backtest(results):
 
-    if results.empty:
+    if results is None or results.empty:
+
+        return {
+            "Matches tested": 0,
+            "1X2 accuracy": 0.0,
+            "1X2 Brier score": 0.0,
+            "Over 2.5 Brier score": 0.0,
+            "Under 3.5 Brier score": 0.0,
+            "BTTS Brier score": 0.0,
+        }
+
+    data = results.copy()
+
+    required = [
+        "home_win",
+        "draw",
+        "away_win",
+        "over_2_5",
+        "under_3_5",
+        "btts_yes",
+        "Actual_Home",
+        "Actual_Away",
+        "Actual_Result",
+    ]
+
+    missing = [
+        column for column in required
+        if column not in data.columns
+    ]
+
+    if missing:
         raise ValueError(
-            "No valid predictions were generated."
+            f"Backtest results are missing: {', '.join(missing)}"
         )
 
-    results = results.copy()
+    data["Predicted_Result"] = data[
+        ["home_win", "draw", "away_win"]
+    ].idxmax(axis=1).map({
+        "home_win": "Home",
+        "draw": "Draw",
+        "away_win": "Away",
+    })
+
+    data["Correct_1X2"] = (
+        data["Predicted_Result"] == data["Actual_Result"]
+    )
 
     actual_home = (
-        results["Actual_Result"] == "Home win"
+        data["Actual_Result"] == "Home"
     ).astype(float)
 
     actual_draw = (
-        results["Actual_Result"] == "Draw"
+        data["Actual_Result"] == "Draw"
     ).astype(float)
 
     actual_away = (
-        results["Actual_Result"] == "Away win"
+        data["Actual_Result"] == "Away"
     ).astype(float)
 
-    results["Correct_1X2"] = (
-        results["Most_likely_1X2"]
-        == results["Actual_Result"]
-    )
-
-    accuracy = results["Correct_1X2"].mean()
-
     brier_1x2 = (
-        (results["P_Home"] - actual_home) ** 2
-        +
-        (results["P_Draw"] - actual_draw) ** 2
-        +
-        (results["P_Away"] - actual_away) ** 2
+        (data["home_win"] - actual_home) ** 2
+        + (data["draw"] - actual_draw) ** 2
+        + (data["away_win"] - actual_away) ** 2
     ).mean()
 
-    brier_over25 = (
-        results["P_Over25"]
-        - results["Actual_Over25"].astype(float)
-    ).pow(2).mean()
+    actual_over_25 = (
+        data["Actual_Home"] + data["Actual_Away"] > 2.5
+    ).astype(float)
 
-    brier_under35 = (
-        results["P_Under35"]
-        - results["Actual_Under35"].astype(float)
-    ).pow(2).mean()
+    actual_under_35 = (
+        data["Actual_Home"] + data["Actual_Away"] < 3.5
+    ).astype(float)
+
+    actual_btts = (
+        (data["Actual_Home"] > 0)
+        & (data["Actual_Away"] > 0)
+    ).astype(float)
+
+    brier_over_25 = (
+        (data["over_2_5"] - actual_over_25) ** 2
+    ).mean()
+
+    brier_under_35 = (
+        (data["under_3_5"] - actual_under_35) ** 2
+    ).mean()
 
     brier_btts = (
-        results["P_BTTS"]
-        - results["Actual_BTTS"].astype(float)
-    ).pow(2).mean()
+        (data["btts_yes"] - actual_btts) ** 2
+    ).mean()
 
     return {
-        "Matches tested": len(results),
-        "1X2 accuracy (%)": round(accuracy * 100, 2),
-        "1X2 Brier score": round(brier_1x2, 4),
-        "Over 2.5 Brier score": round(brier_over25, 4),
-        "Under 3.5 Brier score": round(brier_under35, 4),
-        "BTTS Brier score": round(brier_btts, 4),
+        "Matches tested": int(len(data)),
+        "1X2 accuracy": round(
+            float(data["Correct_1X2"].mean() * 100), 2
+        ),
+        "1X2 Brier score": round(float(brier_1x2), 4),
+        "Over 2.5 Brier score": round(float(brier_over_25), 4),
+        "Under 3.5 Brier score": round(float(brier_under_35), 4),
+        "BTTS Brier score": round(float(brier_btts), 4),
     }
 
 
 def generate_diagnostics(results):
 
-    if results.empty:
-        raise ValueError(
-            "No predictions available for diagnostics."
-        )
+    if results is None or results.empty:
+
+        return {
+            "outcomes": pd.DataFrame(),
+            "confidence": pd.DataFrame(),
+            "team_performance": pd.DataFrame(),
+            "incorrect_predictions": pd.DataFrame(),
+            "skipped_fixtures": pd.DataFrame(),
+        }
 
     data = results.copy()
 
+    data["Predicted_Result"] = data[
+        ["home_win", "draw", "away_win"]
+    ].idxmax(axis=1).map({
+        "home_win": "Home",
+        "draw": "Draw",
+        "away_win": "Away",
+    })
+
     data["Correct_1X2"] = (
-        data["Most_likely_1X2"]
-        == data["Actual_Result"]
+        data["Predicted_Result"] == data["Actual_Result"]
     )
 
-    # ----------------------------------------------
-    # RESULT CATEGORY PERFORMANCE
-    # ----------------------------------------------
+    # Outcome performance
+    outcomes = data.groupby(
+        "Predicted_Result"
+    ).agg(
+        Predictions=("Correct_1X2", "count"),
+        Correct=("Correct_1X2", "sum"),
+        Accuracy=("Correct_1X2", "mean"),
+    ).reset_index()
 
-    outcome_rows = []
-
-    for outcome in ["Home win", "Draw", "Away win"]:
-
-        subset = data[
-            data["Most_likely_1X2"] == outcome
-        ]
-
-        outcome_rows.append({
-            "Predicted outcome": outcome,
-            "Predictions": len(subset),
-            "Correct": int(subset["Correct_1X2"].sum()),
-            "Accuracy (%)": (
-                round(subset["Correct_1X2"].mean() * 100, 2)
-                if len(subset) else 0
-            ),
-        })
-
-    outcome_performance = pd.DataFrame(outcome_rows)
-
-    # ----------------------------------------------
-    # CONFIDENCE LEVEL PERFORMANCE
-    # ----------------------------------------------
-
-    data["Confidence"] = data[
-        ["P_Home", "P_Draw", "P_Away"]
-    ].max(axis=1) * 100
-
-    def confidence_group(value):
-
-        if value < 40:
-            return "Below 40%"
-
-        elif value < 50:
-            return "40% - 49.9%"
-
-        elif value < 60:
-            return "50% - 59.9%"
-
-        elif value < 70:
-            return "60% - 69.9%"
-
-        return "70% and above"
-
-    data["Confidence group"] = data[
-        "Confidence"
-    ].apply(confidence_group)
-
-    confidence_performance = (
-        data.groupby("Confidence group", sort=False)
-        .agg(
-            Predictions=("Correct_1X2", "size"),
-            Correct=("Correct_1X2", "sum"),
-            Accuracy=("Correct_1X2", "mean"),
-        )
-        .reset_index()
-    )
-
-    confidence_performance["Accuracy (%)"] = (
-        confidence_performance["Accuracy"] * 100
+    outcomes["Accuracy"] = (
+        outcomes["Accuracy"] * 100
     ).round(2)
 
-    confidence_performance = confidence_performance.drop(
-        columns=["Accuracy"]
+    # Confidence performance
+    data["Confidence"] = data[
+        ["home_win", "draw", "away_win"]
+    ].max(axis=1)
+
+    bins = [0, 0.40, 0.50, 0.60, 0.70, 1.01]
+
+    labels = [
+        "0-40%",
+        "40-50%",
+        "50-60%",
+        "60-70%",
+        "70-100%",
+    ]
+
+    data["Confidence_Band"] = pd.cut(
+        data["Confidence"],
+        bins=bins,
+        labels=labels,
+        include_lowest=True,
+        right=False,
     )
 
-    # ----------------------------------------------
-    # TEAM PERFORMANCE
-    # ----------------------------------------------
+    confidence = data.groupby(
+        "Confidence_Band",
+        observed=False,
+    ).agg(
+        Predictions=("Correct_1X2", "count"),
+        Correct=("Correct_1X2", "sum"),
+        Accuracy=("Correct_1X2", "mean"),
+    ).reset_index()
 
-    team_rows = []
+    confidence["Accuracy"] = (
+        confidence["Accuracy"] * 100
+    ).round(2)
 
-    all_teams = sorted(
-        set(data["HomeTeam"])
-        | set(data["AwayTeam"])
+    # Team performance
+    home_teams = data[[
+        "HomeTeam",
+        "Correct_1X2",
+    ]].rename(columns={
+        "HomeTeam": "Team",
+    })
+
+    away_teams = data[[
+        "AwayTeam",
+        "Correct_1X2",
+    ]].rename(columns={
+        "AwayTeam": "Team",
+    })
+
+    team_data = pd.concat(
+        [home_teams, away_teams],
+        ignore_index=True,
     )
 
-    for team in all_teams:
+    team_performance = team_data.groupby(
+        "Team"
+    ).agg(
+        Predictions=("Correct_1X2", "count"),
+        Correct=("Correct_1X2", "sum"),
+        Accuracy=("Correct_1X2", "mean"),
+    ).reset_index()
 
-        home_games = data[
-            data["HomeTeam"] == team
-        ]
-
-        away_games = data[
-            data["AwayTeam"] == team
-        ]
-
-        appearances = pd.concat(
-            [home_games, away_games]
-        )
-
-        team_rows.append({
-            "Team": team,
-            "Matches": len(appearances),
-            "Correct predictions": int(
-                appearances["Correct_1X2"].sum()
-            ),
-            "Accuracy (%)": round(
-                appearances["Correct_1X2"].mean() * 100,
-                2
-            ),
-        })
-
-    team_performance = pd.DataFrame(team_rows)
+    team_performance["Accuracy"] = (
+        team_performance["Accuracy"] * 100
+    ).round(2)
 
     team_performance = team_performance.sort_values(
-        ["Accuracy (%)", "Matches"],
-        ascending=[False, False]
+        ["Accuracy", "Predictions"],
+        ascending=[False, False],
     ).reset_index(drop=True)
 
-    # ----------------------------------------------
-    # INCORRECT PREDICTIONS
-    # ----------------------------------------------
-
+    # Incorrect predictions
     incorrect_predictions = data[
         ~data["Correct_1X2"]
     ].copy()
 
-    incorrect_predictions["Confidence"] = (
-        incorrect_predictions["Confidence"].round(2)
-    )
-
-    incorrect_predictions = incorrect_predictions[
-        [
-            "Date",
-            "HomeTeam",
-            "AwayTeam",
-            "Most_likely_1X2",
-            "Actual_Result",
-            "Confidence",
-        ]
-    ]
-
-    # ----------------------------------------------
-    # SKIPPED FIXTURES
-    # ----------------------------------------------
-
-    skipped = pd.DataFrame(
+    # Fixtures skipped because team information was unavailable
+    skipped_fixtures = pd.DataFrame(
         results.attrs.get("skipped_fixtures", [])
     )
 
-    if skipped.empty:
-        skipped = pd.DataFrame(
-            columns=[
-                "Date",
-                "HomeTeam",
-                "AwayTeam",
-                "Reason",
-            ]
-        )
-
     return {
-        "Outcome performance": outcome_performance,
-        "Confidence performance": confidence_performance,
-        "Team performance": team_performance,
-        "Incorrect predictions": incorrect_predictions,
-        "Skipped fixtures": skipped,
+        "outcomes": outcomes,
+        "confidence": confidence,
+        "team_performance": team_performance,
+        "incorrect_predictions": incorrect_predictions,
+        "skipped_fixtures": skipped_fixtures,
     }
     
