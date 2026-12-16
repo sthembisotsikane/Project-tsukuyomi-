@@ -439,6 +439,75 @@ try:
     )
 
     # --------------------------------------------------
+    # PROMOTION BRIDGE DIAGNOSTICS
+    # --------------------------------------------------
+
+    st.divider()
+    st.subheader("🌉 Promotion Bridge Diagnostics")
+
+    try:
+
+        diagnostic_engine = TsukuyomiV19(
+            previous=previous,
+            current=current,
+            promoted_previous=promoted_previous,
+        )
+
+        promotion_report = (
+            diagnostic_engine.get_promotion_diagnostics()
+        )
+
+        if promotion_report.empty:
+
+            st.info(
+                "No promoted teams require feeder diagnostics "
+                "for this competition."
+            )
+
+        else:
+
+            st.dataframe(
+                promotion_report,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            successful = (
+                promotion_report["Status"]
+                == "Successfully seeded"
+            ).sum()
+
+            st.metric(
+                "Successfully seeded teams",
+                int(successful),
+            )
+
+            failed = promotion_report[
+                promotion_report["Status"]
+                != "Successfully seeded"
+            ]
+
+            if failed.empty:
+
+                st.success(
+                    "All detected promoted teams were successfully seeded."
+                )
+
+            else:
+
+                st.warning(
+                    f"{len(failed)} team(s) need attention."
+                )
+
+    except Exception as error:
+
+        st.error(
+            "Promotion diagnostics could not be generated."
+        )
+
+        st.exception(error)
+
+    # --------------------------------------------------
     # BACKTESTING LABORATORY
     # --------------------------------------------------
 
@@ -806,77 +875,4 @@ try:
                 "Probabilities are model estimates, not guarantees."
             )
 
-        except Exception as error:
-
-            st.error(
-                "Prediction could not be completed."
-            )
-
-            st.exception(error)
-
-    # --------------------------------------------------
-    # DATA PREVIEW
-    # --------------------------------------------------
-
-    with st.expander("View Team Coverage"):
-
-        st.dataframe(
-            pd.DataFrame({"Teams": teams}),
-            use_container_width=True,
-            hide_index=True,
-        )
-
-    with st.expander("View Historical Data"):
-
-        st.dataframe(
-            previous.tail(10),
-            use_container_width=True,
-            hide_index=True,
-        )
-
-    with st.expander("View Current Season Data"):
-
-        st.dataframe(
-            current.tail(10),
-            use_container_width=True,
-            hide_index=True,
-        )
-
-    if (
-        promoted_previous is not None
-        and not promoted_previous.empty
-    ):
-
-        with st.expander("View Promotion Feeder History"):
-
-            st.dataframe(
-                promoted_previous.tail(20),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-except Exception as error:
-
-    st.error(
-        "Tsukuyomi encountered a data or loading error."
-    )
-
-    st.exception(error)
-
-
-# --------------------------------------------------
-# FOOTER
-# --------------------------------------------------
-
-st.divider()
-
-st.markdown(
-    """
-    <div style="text-align:center; color:#777; padding:15px;">
-        🌙 PROJECT TSUKUYOMI<br>
-        <small>V1.9 MATHEMATICS · FOOTBALL FORESIGHT</small>
-    </div>
-    """,
-    unsafe_allow_html=True,
-    )
-    
+        except Exception as
