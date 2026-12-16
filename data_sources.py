@@ -6,7 +6,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
-import streamlit as st
 
 
 SEASON = "2627"
@@ -17,6 +16,13 @@ DATA_DIR = ROOT / "data"
 HISTORY_DIR = DATA_DIR / "history"
 CURRENT_DIR = DATA_DIR / "current"
 NAMES_FILE = DATA_DIR / "names.csv"
+
+
+# Destination league -> previous league used for promotion history.
+PROMOTION_FEEDERS = {
+    "Premier League": "Championship",
+    "Bundesliga": "Bundesliga 2",
+}
 
 
 def load_league_names():
@@ -161,7 +167,6 @@ def find_league_file(
     return matches[0]
 
 
-
 def read_league_file(
     league: str,
     season: str,
@@ -225,6 +230,17 @@ def fetch_automatic_data(league: str):
     return previous, current
 
 
+def fetch_feeder_data(league: str) -> pd.DataFrame | None:
+    """Load the previous-season history of a promotion feeder."""
+
+    feeder_league = PROMOTION_FEEDERS.get(league)
+
+    if feeder_league is None:
+        return None
+
+    return load_previous_data(feeder_league)
+
+
 def merge_uploaded(
     base: pd.DataFrame,
     uploaded: pd.DataFrame | None,
@@ -246,4 +262,5 @@ def merge_uploaded(
         )
         .sort_values(["Date", "HomeTeam", "AwayTeam"])
         .reset_index(drop=True)
-    )
+)
+    
