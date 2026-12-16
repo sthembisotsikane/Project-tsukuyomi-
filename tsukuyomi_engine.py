@@ -1,195 +1,345 @@
-"""Tsukuyomi V1.9 prediction engine.
 
-The calculations in this module preserve the V1.9 notebook's:
-- previous-season home/away goal baselines
-- five-match prior shrinkage
-- home/away attack and defence strength calculations
-- Poisson score matrix (0..10 goals), normalized as in the notebook
-- 1X2, Over 2.5, Under 3.5 and BTTS probabilities
-
-No fitting, calibration, recent-form weighting, or other model changes are applied.
-"""
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass
-from typing import Dict, Iterable
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 
+
 PRIOR_MATCHES = 5
 MAX_GOALS = 10
 
-REQUIRED_COLUMNS = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"]
 
+def _validate_results(df, label):
+    required = ["Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"]
 
-def _validate_results(df: pd.DataFrame, label: str) -> pd.DataFrame:
-    missing = [c for c in REQUIRED_COLUMNS if c not in df.columns]
+    if df is None or df.empty:
+        return pd.DataFrame(columns=required)
+
+    data = df.copy()
+
+    missing = [column for column in required if column not in data.columns]
     if missing:
-        raise ValueError(f"{label} data is missing columns: {', '.join(missing)}")
+        raise ValueError(
+            f"{label} is missing required columns: {', '.join(missing)}"
+        )
 
-    out = df[REQUIRED_COLUMNS].copy()
-    out["Date"] = pd.to_datetime(out["Date"], errors="coerce")
-    out["HomeTeam"] = out["HomeTeam"].astype("string").str.strip()
-    out["AwayTeam"] = out["AwayTeam"].astype("string").str.strip()
-    out["FTHG"] = pd.to_numeric(out["FTHG"], errors="coerce")
-    out["FTAG"] = pd.to_numeric(out["FTAG"], errors="coerce")
-    out = out.dropna(subset=REQUIRED_COLUMNS)
-    out = out[(out["HomeTeam"] != "") & (out["AwayTeam"] != "")]
-    out = out[(out["FTHG"] >= 0) & (out["FTAG"] >= 0)]
-    out["FTHG"] = out["FTHG"].astype(int)
-    out["FTAG"] = out["FTAG"].astype(int)
-    out = out.drop_duplicates(["Date", "HomeTeam", "AwayTeam"], keep="last")
-    return out.sort_values(["Date", "HomeTeam", "AwayTeam"]).reset_index(drop=True)
+    data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
+    data["FTHG"] = pd.to_numeric(data["FTHG"], errors="coerce")
+    data["FTAG"] = pd.to_numeric(data["FTAG"], errors="coerce")
+
+    data = data.dropna(subset=required)
+    data["HomeTeam"] = data["HomeTeam"].astype(str).str.strip()
+    data["AwayTeam"] = data["AwayTeam"].astype(str).str.strip()
+
+    data = data[
+        (data["HomeTeam"] != "")
+        & (data["AwayTeam"] != "")
+        & (data["FTHG"] >= 0)
+        & (data["FTAG"] >= 0)
+    ]
+
+    return data.sort_values("Date").reset_index(drop=True)
 
 
 @dataclass
 class TsukuyomiV19:
+
     previous: pd.DataFrame
     current: pd.DataFrame
 
-    def __post_init__(self):
-        self.previous = _validate_results(self.previous, "Previous-season")
-        self.current = _validate_results(self.current, "Current-season")
-        if self.previous.empty:
-            raise ValueError("Previous-season data has no valid completed matches.")
-        if self.current.empty:
-            # Empty current season is allowed for manual upcoming-fixture predictions.
-            self.current = pd.DataFrame(columns=REQUIRED_COLUMNS)
-        self.baseline_home = self.previous["FTHG"].mean()
-        self.baseline_away = self.previous["FTAG"].mean()
-        if self.baseline_home <= 0 or self.baseline_away <= 0:
-            raise ValueError("Previous-season goal averages must both be above zero.")
+    promoted_previous: pd.DataFrame | None = None
+    promoted_teams: list[str] | None = None
 
-        teams = (
-            set(self.previous["HomeTeam"]) | set(self.previous["AwayTeam"]) |
-            set(self.current["HomeTeam"]) | set(self.current["AwayTeam"])
+    baseline_home: float = field(init=False)
+    baseline_away: float = field(init=False)
+    stats: dict = field(init=False, default_factory=dict)
+
+    def __post_init__(self):
+
+        self.previous = _validate_results(self.previous, "Previous season")
+        self.current = _validate_results(self.current, "Current season")
+
+        if self.previous.empty:
+            raise ValueError("Previous-season data is empty.")
+
+        self.promoted_previous = _validate_results(
+            self.promoted_previous,
+            "Promotion feeder history",
         )
+
+        self.baseline_home = float(self.previous["FTHG"].mean())
+        self.baseline_away = float(self.previous["FTAG"].mean())
+
+        if self.baseline_home <= 0 or self.baseline_away <= 0:
+            raise ValueError("Invalid league goal averages.")
+
+        teams = set(self.previous["HomeTeam"]) | set(self.previous["AwayTeam"])
+        teams |= set(self.current["HomeTeam"]) | set(self.current["AwayTeam"])
+
         self.stats = {
             team: {
-                "home_played": 0, "home_scored": 0, "home_conceded": 0,
-                "away_played": 0, "away_scored": 0, "away_conceded": 0
+                "home_played": 0,
+                "home_scored": 0.0,
+                "home_conceded": 0.0,
+                "away_played": 0,
+                "away_scored": 0.0,
+                "away_conceded": 0.0,
             }
             for team in teams
         }
 
-        # V1.9: load the entire previous season as historical knowledge.
-        for _, match in self.previous.sort_values("Date").iterrows():
-            self.update_team(match)
+        self._seed_promoted_teams()
 
-        # V1.9 walk-forward ordering: predict each current matchday before
-        # adding that matchday's results. At the end, all completed current
-        # season results are incorporated for future fixture predictions.
-        for _, match in self.current.sort_values("Date").iterrows():
-            self.update_team(match)
+        for _, match in self.previous.iterrows():
+            self.update_team(
+                match["HomeTeam"],
+                match["AwayTeam"],
+                match["FTHG"],
+                match["FTAG"],
+            )
 
-    def update_team(self, match):
-        home = str(match["HomeTeam"])
-        away = str(match["AwayTeam"])
-        hg = int(match["FTHG"])
-        ag = int(match["FTAG"])
+        for _, match in self.current.iterrows():
+            self.update_team(
+                match["HomeTeam"],
+                match["AwayTeam"],
+                match["FTHG"],
+                match["FTAG"],
+            )
+
+    def _seed_promoted_teams(self):
+
+        if self.promoted_previous.empty:
+            return
+
+        if self.promoted_teams is None:
+            promoted = (
+                set(self.current["HomeTeam"])
+                | set(self.current["AwayTeam"])
+            )
+        else:
+            promoted = set(self.promoted_teams)
+
+        destination_teams = (
+            set(self.previous["HomeTeam"])
+            | set(self.previous["AwayTeam"])
+        )
+
+        feeder = self.promoted_previous.copy()
+
+        feeder_home = feeder.groupby("HomeTeam").agg(
+            played=("FTHG", "count"),
+            scored=("FTHG", "sum"),
+            conceded=("FTAG", "sum"),
+        )
+
+        feeder_away = feeder.groupby("AwayTeam").agg(
+            played=("FTAG", "count"),
+            scored=("FTAG", "sum"),
+            conceded=("FTHG", "sum"),
+        )
+
+        feeder_home_avg = float(feeder["FTHG"].mean())
+        feeder_away_avg = float(feeder["FTAG"].mean())
+
+        if feeder_home_avg <= 0 or feeder_away_avg <= 0:
+            return
+
+        for team in promoted:
+
+            if team in destination_teams or team not in self.stats:
+                continue
+
+            if team not in feeder_home.index or team not in feeder_away.index:
+                continue
+
+            home = feeder_home.loc[team]
+            away = feeder_away.loc[team]
+
+            if home["played"] <= 0 or away["played"] <= 0:
+                continue
+
+            home_attack = (
+                home["scored"] / home["played"]
+            ) / feeder_home_avg
+
+            home_defence = (
+                home["conceded"] / home["played"]
+            ) / feeder_away_avg
+
+            away_attack = (
+                away["scored"] / away["played"]
+            ) / feeder_away_avg
+
+            away_defence = (
+                away["conceded"] / away["played"]
+            ) / feeder_home_avg
+
+            # Conservative five-match-equivalent translated profile.
+            # This is a starting prior, not five actual destination matches.
+            weight = PRIOR_MATCHES
+
+            self.stats[team]["home_played"] = weight
+            self.stats[team]["home_scored"] = (
+                weight * self.baseline_home * home_attack
+            )
+            self.stats[team]["home_conceded"] = (
+                weight * self.baseline_away * home_defence
+            )
+
+            self.stats[team]["away_played"] = weight
+            self.stats[team]["away_scored"] = (
+                weight * self.baseline_away * away_attack
+            )
+            self.stats[team]["away_conceded"] = (
+                weight * self.baseline_home * away_defence
+            )
+
+    def update_team(self, home, away, home_goals, away_goals):
 
         if home not in self.stats:
-            self.stats[home] = {
-                "home_played": 0, "home_scored": 0, "home_conceded": 0,
-                "away_played": 0, "away_scored": 0, "away_conceded": 0
-            }
+            self.stats[home] = self._empty_team_stats()
+
         if away not in self.stats:
-            self.stats[away] = {
-                "home_played": 0, "home_scored": 0, "home_conceded": 0,
-                "away_played": 0, "away_scored": 0, "away_conceded": 0
-            }
+            self.stats[away] = self._empty_team_stats()
 
         self.stats[home]["home_played"] += 1
-        self.stats[home]["home_scored"] += hg
-        self.stats[home]["home_conceded"] += ag
+        self.stats[home]["home_scored"] += float(home_goals)
+        self.stats[home]["home_conceded"] += float(away_goals)
 
         self.stats[away]["away_played"] += 1
-        self.stats[away]["away_scored"] += ag
-        self.stats[away]["away_conceded"] += hg
+        self.stats[away]["away_scored"] += float(away_goals)
+        self.stats[away]["away_conceded"] += float(home_goals)
 
-    def calculate_xg(self, home: str, away: str):
-        if home not in self.stats:
-            raise ValueError(f"Home team '{home}' is not present in the loaded results.")
-        if away not in self.stats:
-            raise ValueError(f"Away team '{away}' is not present in the loaded results.")
+    @staticmethod
+    def _empty_team_stats():
 
-        hs = self.stats[home]
-        aws = self.stats[away]
+        return {
+            "home_played": 0,
+            "home_scored": 0.0,
+            "home_conceded": 0.0,
+            "away_played": 0,
+            "away_scored": 0.0,
+            "away_conceded": 0.0,
+        }
+
+    def calculate_xg(self, home_team, away_team):
+
+        if home_team not in self.stats:
+            raise ValueError(f"Missing team data: {home_team}")
+
+        if away_team not in self.stats:
+            raise ValueError(f"Missing team data: {away_team}")
+
+        home = self.stats[home_team]
+        away = self.stats[away_team]
 
         home_attack = (
-            (hs["home_scored"] + PRIOR_MATCHES * self.baseline_home)
-            / (hs["home_played"] + PRIOR_MATCHES)
+            (home["home_scored"] + PRIOR_MATCHES * self.baseline_home)
+            / (home["home_played"] + PRIOR_MATCHES)
         ) / self.baseline_home
 
         home_defence = (
-            (hs["home_conceded"] + PRIOR_MATCHES * self.baseline_away)
-            / (hs["home_played"] + PRIOR_MATCHES)
+            (home["home_conceded"] + PRIOR_MATCHES * self.baseline_away)
+            / (home["home_played"] + PRIOR_MATCHES)
         ) / self.baseline_away
 
         away_attack = (
-            (aws["away_scored"] + PRIOR_MATCHES * self.baseline_away)
-            / (aws["away_played"] + PRIOR_MATCHES)
+            (away["away_scored"] + PRIOR_MATCHES * self.baseline_away)
+            / (away["away_played"] + PRIOR_MATCHES)
         ) / self.baseline_away
 
         away_defence = (
-            (aws["away_conceded"] + PRIOR_MATCHES * self.baseline_home)
-            / (aws["away_played"] + PRIOR_MATCHES)
+            (away["away_conceded"] + PRIOR_MATCHES * self.baseline_home)
+            / (away["away_played"] + PRIOR_MATCHES)
         ) / self.baseline_home
 
-        home_xg = self.baseline_home * home_attack * away_defence
-        away_xg = self.baseline_away * away_attack * home_defence
-        return float(home_xg), float(away_xg)
+        home_xg = (
+            self.baseline_home * home_attack * away_defence
+        )
+
+        away_xg = (
+            self.baseline_away * away_attack * home_defence
+        )
+
+        return max(home_xg, 0.01), max(away_xg, 0.01)
 
     @staticmethod
-    def poisson_distribution(lam: float):
-        probabilities = [math.exp(-lam)]
-        for goal in range(1, MAX_GOALS + 1):
-            probabilities.append(probabilities[-1] * lam / goal)
-        return np.array(probabilities)
+    def _poisson_probability(goals, expected_goals):
 
-    @classmethod
-    def calculate_markets(cls, home_xg: float, away_xg: float) -> Dict[str, float]:
-        home_probs = cls.poisson_distribution(home_xg)
-        away_probs = cls.poisson_distribution(away_xg)
+        return (
+            np.exp(-expected_goals)
+            * expected_goals ** goals
+            / np.math.factorial(goals)
+        )
+
+    def predict(self, home_team, away_team):
+
+        home_xg, away_xg = self.calculate_xg(
+            home_team,
+            away_team,
+        )
+
+        home_probs = np.array([
+            self._poisson_probability(i, home_xg)
+            for i in range(MAX_GOALS + 1)
+        ])
+
+        away_probs = np.array([
+            self._poisson_probability(i, away_xg)
+            for i in range(MAX_GOALS + 1)
+        ])
+
         matrix = np.outer(home_probs, away_probs)
-
-        # Preserve V1.9 normalization of the truncated 0..10 score matrix.
         matrix = matrix / matrix.sum()
 
-        home_win = np.tril(matrix, -1).sum()
-        draw = np.trace(matrix)
-        away_win = np.triu(matrix, 1).sum()
+        home_win = float(np.tril(matrix, -1).sum())
+        draw = float(np.trace(matrix))
+        away_win = float(np.triu(matrix, 1).sum())
 
-        goals = np.add.outer(np.arange(MAX_GOALS + 1), np.arange(MAX_GOALS + 1))
-        over25 = matrix[goals >= 3].sum()
-        under35 = matrix[goals <= 3].sum()
-        btts_yes = matrix[1:, 1:].sum()
+        over_25 = float(
+            sum(
+                matrix[h, a]
+                for h in range(MAX_GOALS + 1)
+                for a in range(MAX_GOALS + 1)
+                if h + a > 2
+            )
+        )
+
+        under_35 = float(
+            sum(
+                matrix[h, a]
+                for h in range(MAX_GOALS + 1)
+                for a in range(MAX_GOALS + 1)
+                if h + a < 4
+            )
+        )
+
+        btts_yes = float(
+            matrix[1:, 1:].sum()
+        )
+
+        most_likely = max(
+            [
+                ("Home", home_win),
+                ("Draw", draw),
+                ("Away", away_win),
+            ],
+            key=lambda item: item[1],
+        )[0]
 
         return {
-            "P_Home": float(home_win),
-            "P_Draw": float(draw),
-            "P_Away": float(away_win),
-            "P_Over25": float(over25),
-            "P_Under35": float(under35),
-            "P_BTTS": float(btts_yes),
-        }
-
-    def predict(self, home: str, away: str) -> dict:
-        home_xg, away_xg = self.calculate_xg(home, away)
-        markets = self.calculate_markets(home_xg, away_xg)
-        probabilities = [markets["P_Home"], markets["P_Draw"], markets["P_Away"]]
-        labels = ["Home win", "Draw", "Away win"]
-        return {
-            "HomeTeam": home,
-            "AwayTeam": away,
-            "Home_xG": home_xg,
-            "Away_xG": away_xg,
-            "Expected_total_goals": home_xg + away_xg,
-            "Most_likely_1X2": labels[int(np.argmax(probabilities))],
-            **markets,
-        }
-
-    def predict_many(self, fixtures: Iterable[tuple[str, str]]) -> pd.DataFrame:
-        return pd.DataFrame([self.predict(h, a) for h, a in fixtures])
+            "home_team": home_team,
+            "away_team": away_team,
+            "home_xg": round(home_xg, 3),
+            "away_xg": round(away_xg, 3),
+            "home_win": round(home_win, 4),
+            "draw": round(draw, 4),
+            "away_win": round(away_win, 4),
+            "over_2_5": round(over_25, 4),
+            "under_3_5": round(under_35, 4),
+            "btts_yes": round(btts_yes, 4),
+            "most_likely": most_likely,
+    }
+        
