@@ -13,6 +13,10 @@ from data_sources import (
 from tsukuyomi_engine import TsukuyomiV19
 
 
+# --------------------------------------------------
+# 1. PAGE CONFIGURATION
+# --------------------------------------------------
+
 st.set_page_config(
     page_title="Project Tsukuyomi",
     page_icon="⚽",
@@ -21,27 +25,137 @@ st.set_page_config(
 )
 
 
+# --------------------------------------------------
+# 2. BLACK AND CHARCOAL THEME
+# --------------------------------------------------
+
 st.markdown("""
 <style>
+
+.stApp,
+[data-testid="stAppViewContainer"] {
+    background-color: #050505;
+    color: #F5F5F5;
+}
+
+[data-testid="stHeader"] {
+    background: #050505;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #111111;
+}
+
+[data-testid="stSidebar"] * {
+    color: #F5F5F5;
+}
+
 .block-container {
     padding-top: 1.4rem;
     padding-bottom: 2rem;
 }
+
 [data-testid="stMetric"] {
-    background: rgba(120,130,150,.08);
+    background: #151515;
+    border: 1px solid #303030;
     padding: 12px;
     border-radius: 12px;
 }
+
+[data-baseweb="select"] > div {
+    background-color: #171717;
+    color: white;
+    border-color: #444444;
+}
+
+[data-testid="stExpander"] {
+    background-color: #111111;
+    border: 1px solid #303030;
+    border-radius: 10px;
+}
+
+.stButton > button {
+    background-color: #242424;
+    color: white;
+    border: 1px solid #666666;
+    border-radius: 8px;
+}
+
+.stButton > button:hover {
+    border-color: white;
+    color: white;
+}
+
+hr {
+    border-color: #333333;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
 
+# --------------------------------------------------
+# 3. APPLICATION HEADER
+# --------------------------------------------------
+
 st.title("🌙 PROJECT TSUKUYOMI")
-st.caption("Multi-League Football Prediction Platform | V1.9 Engine")
+
+st.caption(
+    "Multi-League Football Prediction Platform | V1.9 Engine"
+)
 
 
 # --------------------------------------------------
-# 1. MAIN PAGE LEAGUE SELECTION
+# 4. COUNTRY FLAGS
+# --------------------------------------------------
+
+def league_flag(name):
+
+    name = name.lower()
+
+    if (
+        "eng" in name
+        or "premier league" in name
+        or "championship" in name
+    ):
+        return "🇬🇧"
+
+    elif "ger" in name or "bundesliga" in name:
+        return "🇩🇪"
+
+    elif "ita" in name or "serie a" in name:
+        return "🇮🇹"
+
+    elif "esp" in name or "la liga" in name:
+        return "🇪🇸"
+
+    elif "fra" in name or "ligue 1" in name:
+        return "🇫🇷"
+
+    elif "bel" in name or "pro league" in name:
+        return "🇧🇪"
+
+    elif "tur" in name or "super lig" in name:
+        return "🇹🇷"
+
+    elif "por" in name or "primeira" in name:
+        return "🇵🇹"
+
+    elif "ned" in name or "eredivisie" in name:
+        return "🇳🇱"
+
+    elif (
+        "sau" in name
+        or "ksa" in name
+        or "saudi" in name
+    ):
+        return "🇸🇦"
+
+    return "🌍"
+
+
+# --------------------------------------------------
+# 5. MAIN PAGE LEAGUE SELECTION
 # --------------------------------------------------
 
 st.subheader("Select Competition")
@@ -50,10 +164,12 @@ league = st.selectbox(
     "Choose your league",
     list(LEAGUES.keys()),
     index=0,
+    format_func=lambda name: f"{league_flag(name)}  {name}",
 )
 
+
 # --------------------------------------------------
-# 2. SIDEBAR DATA CENTRE
+# 6. SIDEBAR DATA CENTRE
 # --------------------------------------------------
 
 with st.sidebar:
@@ -72,7 +188,9 @@ with st.sidebar:
 
     st.divider()
 
-    st.caption("Prediction engine: Tsukuyomi V1.9")
+    st.caption(
+        "Prediction engine: Tsukuyomi V1.9"
+    )
 
     st.caption(
         "Markets: 1X2 | Over 2.5 | Under 3.5 | BTTS"
@@ -85,7 +203,7 @@ with st.sidebar:
 
 
 # --------------------------------------------------
-# 3. LOAD CURRENT-SEASON DATA
+# 7. LOAD CURRENT-SEASON DATA
 # --------------------------------------------------
 
 st.subheader("1. Football data")
@@ -95,10 +213,15 @@ previous = None
 
 if source_mode == "Automatic current + manual history":
 
-    with st.spinner(f"Loading {league} current-season data..."):
+    with st.spinner(
+        f"Loading {league} current-season data..."
+    ):
 
         try:
-            previous, current = fetch_automatic_data(league)
+
+            previous, current = fetch_automatic_data(
+                league
+            )
 
             st.success(
                 f"Current-season data loaded: "
@@ -117,7 +240,7 @@ if source_mode == "Automatic current + manual history":
 
 
 # --------------------------------------------------
-# 4. HISTORICAL DATA
+# 8. HISTORICAL DATA
 # --------------------------------------------------
 
 st.subheader("2. Historical dataset")
@@ -129,7 +252,9 @@ if previous is not None:
         f"{len(previous)} matches."
     )
 
-    with st.expander("Optional: replace historical data manually"):
+    with st.expander(
+        "Optional: replace historical data manually"
+    ):
 
         up_prev = st.file_uploader(
             "Upload replacement historical CSV",
@@ -140,6 +265,7 @@ if previous is not None:
         if up_prev is not None:
 
             try:
+
                 previous = normalize_csv(
                     pd.read_csv(up_prev)
                 )
@@ -149,7 +275,10 @@ if previous is not None:
                 )
 
             except Exception as exc:
-                st.error(f"Historical CSV error: {exc}")
+
+                st.error(
+                    f"Historical CSV error: {exc}"
+                )
 
 else:
 
@@ -166,6 +295,7 @@ else:
     if up_prev is not None:
 
         try:
+
             previous = normalize_csv(
                 pd.read_csv(up_prev)
             )
@@ -177,11 +307,14 @@ else:
         except Exception as exc:
 
             previous = None
-            st.error(f"Historical CSV error: {exc}")
+
+            st.error(
+                f"Historical CSV error: {exc}"
+            )
 
 
 # --------------------------------------------------
-# 5. MANUAL CURRENT-SEASON DATA
+# 9. MANUAL CURRENT-SEASON DATA
 # --------------------------------------------------
 
 if source_mode == "Manual only" or current is None:
@@ -195,12 +328,14 @@ if source_mode == "Manual only" or current is None:
     if up_curr is not None:
 
         try:
+
             current = normalize_csv(
                 pd.read_csv(up_curr)
             )
 
             st.success(
-                f"Current-season data loaded: {len(current)} matches."
+                f"Current-season data loaded: "
+                f"{len(current)} matches."
             )
 
         except Exception as exc:
@@ -213,7 +348,9 @@ if source_mode == "Manual only" or current is None:
 
 else:
 
-    st.markdown("**Optional current-season corrections**")
+    st.markdown(
+        "**Optional current-season corrections**"
+    )
 
     up_curr = st.file_uploader(
         "Upload current-season supplement CSV",
@@ -224,12 +361,15 @@ else:
     if up_curr is not None:
 
         try:
+
             current = merge_uploaded(
                 current,
                 pd.read_csv(up_curr),
             )
 
-            st.success("Manual corrections merged.")
+            st.success(
+                "Manual corrections merged."
+            )
 
         except Exception as exc:
 
@@ -239,7 +379,7 @@ else:
 
 
 # --------------------------------------------------
-# 6. DATA VALIDATION
+# 10. DATA VALIDATION
 # --------------------------------------------------
 
 if previous is not None and current is not None:
@@ -248,6 +388,7 @@ if previous is not None and current is not None:
     current = normalize_csv(current)
 
     st.divider()
+
     st.subheader("3. Data integrity")
 
     c1, c2, c3 = st.columns(3)
@@ -304,7 +445,7 @@ if previous is not None and current is not None:
 
 
 # --------------------------------------------------
-# 7. INITIALIZE V1.9 ENGINE
+# 11. INITIALIZE V1.9 ENGINE
 # --------------------------------------------------
 
 if previous is not None and current is not None:
@@ -327,9 +468,10 @@ if previous is not None and current is not None:
         else:
 
             st.divider()
+
             st.subheader("4. Fixture prediction")
 
-            # LEAGUE HAS ALREADY BEEN SELECTED ABOVE
+            # HOME AND AWAY TEAM SELECTION
 
             left, right = st.columns(2)
 
@@ -354,6 +496,8 @@ if previous is not None and current is not None:
                     key=f"away_{league}",
                 )
 
+            # RUN PREDICTION
+
             if st.button(
                 "Analyse fixture",
                 type="primary",
@@ -377,6 +521,8 @@ if previous is not None and current is not None:
                     st.error(
                         f"Prediction failed: {exc}"
                     )
+
+            # DISPLAY RESULTS
 
             saved = st.session_state.get(
                 "last_prediction"
@@ -456,10 +602,11 @@ if previous is not None and current is not None:
                     st.json(result)
 
             # --------------------------------------
-            # 8. TEAM COVERAGE
+            # 12. TEAM COVERAGE
             # --------------------------------------
 
             st.divider()
+
             st.subheader("5. Team coverage")
 
             coverage = pd.DataFrame([
@@ -478,7 +625,7 @@ if previous is not None and current is not None:
             )
 
             # --------------------------------------
-            # 9. DATA PREVIEW
+            # 13. DATA PREVIEW
             # --------------------------------------
 
             st.subheader("6. Data preview")
@@ -518,7 +665,7 @@ else:
 
 
 # --------------------------------------------------
-# 10. APPLICATION FOOTER
+# 14. APPLICATION FOOTER
 # --------------------------------------------------
 
 st.divider()
@@ -526,4 +673,5 @@ st.divider()
 st.caption(
     "PROJECT TSUKUYOMI | V1.9 CONTROL ENGINE | "
     "Multi-League MVP"
-)
+                )
+            
