@@ -76,11 +76,13 @@ def run_backtest(previous, current, promoted_previous=None):
 
     if promoted_previous is None:
         promoted_previous = pd.DataFrame(columns=REQUIRED_COLUMNS)
-    else:
+    elif not promoted_previous.empty:
         promoted_previous = prepare_data(
             promoted_previous,
             "Promotion feeder history",
         )
+    else:
+        promoted_previous = pd.DataFrame(columns=REQUIRED_COLUMNS)
 
     results = []
     skipped_fixtures = []
@@ -89,8 +91,6 @@ def run_backtest(previous, current, promoted_previous=None):
 
     for match_date in match_dates:
 
-        # Only matches completed before this matchday are available.
-        # This prevents future-result leakage.
         past_matches = current[
             current["Date"] < match_date
         ].copy()
@@ -99,9 +99,6 @@ def run_backtest(previous, current, promoted_previous=None):
             current["Date"] == match_date
         ].copy()
 
-        # Include teams appearing on this matchday so promoted clubs
-        # can receive feeder-league starting information before
-        # playing their first destination-league fixture.
         matchday_teams = (
             set(matchday["HomeTeam"])
             | set(matchday["AwayTeam"])
@@ -133,13 +130,14 @@ def run_backtest(previous, current, promoted_previous=None):
             away_team = match["AwayTeam"]
 
             try:
-
                 prediction = engine.predict(
                     home_team,
                     away_team,
                 )
 
                 prediction["Date"] = match["Date"]
+                prediction["HomeTeam"] = home_team
+                prediction["AwayTeam"] = away_team
 
                 prediction["Actual_Home"] = int(match["FTHG"])
                 prediction["Actual_Away"] = int(match["FTAG"])
@@ -151,7 +149,7 @@ def run_backtest(previous, current, promoted_previous=None):
 
                 results.append(prediction)
 
-            except ValueError as error:
+            except Exception as error:
 
                 skipped_fixtures.append({
                     "Date": match["Date"],
@@ -163,7 +161,6 @@ def run_backtest(previous, current, promoted_previous=None):
     results_df = pd.DataFrame(results)
 
     if not results_df.empty:
-
         results_df = results_df.sort_values(
             "Date"
         ).reset_index(drop=True)
@@ -176,7 +173,6 @@ def run_backtest(previous, current, promoted_previous=None):
 def evaluate_backtest(results):
 
     if results is None or results.empty:
-
         return {
             "Matches tested": 0,
             "1X2 accuracy": 0.0,
@@ -280,7 +276,6 @@ def evaluate_backtest(results):
 def generate_diagnostics(results):
 
     if results is None or results.empty:
-
         return {
             "outcomes": pd.DataFrame(),
             "confidence": pd.DataFrame(),
@@ -303,7 +298,6 @@ def generate_diagnostics(results):
         data["Predicted_Result"] == data["Actual_Result"]
     )
 
-    # Outcome performance
     outcomes = data.groupby(
         "Predicted_Result"
     ).agg(
@@ -316,7 +310,6 @@ def generate_diagnostics(results):
         outcomes["Accuracy"] * 100
     ).round(2)
 
-    # Confidence performance
     data["Confidence"] = data[
         ["home_win", "draw", "away_win"]
     ].max(axis=1)
@@ -352,7 +345,6 @@ def generate_diagnostics(results):
         confidence["Accuracy"] * 100
     ).round(2)
 
-    # Team performance
     home_teams = data[[
         "HomeTeam",
         "Correct_1X2",
@@ -389,12 +381,10 @@ def generate_diagnostics(results):
         ascending=[False, False],
     ).reset_index(drop=True)
 
-    # Incorrect predictions
     incorrect_predictions = data[
         ~data["Correct_1X2"]
     ].copy()
 
-    # Fixtures skipped because team information was unavailable
     skipped_fixtures = pd.DataFrame(
         results.attrs.get("skipped_fixtures", [])
     )
