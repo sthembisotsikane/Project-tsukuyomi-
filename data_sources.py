@@ -146,10 +146,9 @@ def find_league_file(
 
     code = LEAGUES[league]
 
-    matches = list(
-        folder.glob(f"{code}_*_{season}.csv")
-    )
-
+matches = list(
+    folder.glob(f"{code}*_{season}.csv")
+)
     if len(matches) > 1:
         raise ValueError(
             f"Multiple {season} files found for {league}."
