@@ -13,7 +13,7 @@ from data_sources import (
 )
 
 from tsukuyomi_engine import TsukuyomiV19
-
+from backtest import run_backtest, evaluate_backtest
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
