@@ -414,4 +414,3 @@ class TsukuyomiV19:
             "btts_yes": round(btts_yes, 4),
             "most_likely": most_likely,
         }
-        
