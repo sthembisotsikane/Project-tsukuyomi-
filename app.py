@@ -13,7 +13,12 @@ from data_sources import (
 )
 
 from tsukuyomi_engine import TsukuyomiV19
-from backtest import run_backtest, evaluate_backtest
+
+from backtest import (
+    run_backtest,
+    evaluate_backtest,
+    generate_diagnostics,
+)
 
 
 # --------------------------------------------------
@@ -252,6 +257,7 @@ try:
         )
 
         if supplement_file is not None:
+
             supplement = normalize_csv(
                 pd.read_csv(supplement_file)
             )
@@ -292,17 +298,23 @@ try:
     # --------------------------------------------------
 
     if previous is None or current is None:
+
         st.info(
             "Upload or load both previous-season and "
             "current-season data to continue."
         )
+
         st.stop()
 
     previous = normalize_csv(previous)
     current = normalize_csv(current)
 
     if previous.empty or current.empty:
-        st.error("One of the datasets contains no usable matches.")
+
+        st.error(
+            "One of the datasets contains no usable matches."
+        )
+
         st.stop()
 
     required_columns = [
@@ -324,10 +336,12 @@ try:
     ]
 
     if missing_previous or missing_current:
+
         st.error(
             "Required columns are missing. "
             "Check the uploaded CSV files."
         )
+
         st.stop()
 
     # --------------------------------------------------
@@ -352,6 +366,7 @@ try:
         )
 
     with col3:
+
         combined = pd.concat(
             [previous, current],
             ignore_index=True
@@ -423,9 +438,17 @@ try:
                     backtest_results
                 )
 
+                diagnostics = generate_diagnostics(
+                    backtest_results
+                )
+
             st.success(
-                "Historical backtest completed."
+                "Historical backtest and diagnostics completed."
             )
+
+            # ------------------------------------------
+            # BACKTEST PERFORMANCE
+            # ------------------------------------------
 
             st.markdown("### Backtest Performance")
 
@@ -473,11 +496,111 @@ try:
 
             st.caption(
                 "For Brier scores, lower is better. "
-                "A score of zero represents perfect predictions."
+                "Zero represents perfect predictions."
+            )
+
+            # ------------------------------------------
+            # DIAGNOSTICS
+            # ------------------------------------------
+
+            st.divider()
+            st.markdown("## 🔬 Prediction Diagnostics")
+
+            # Outcome performance
+
+            st.markdown("### 1. Home / Draw / Away Performance")
+
+            st.dataframe(
+                diagnostics["Outcome performance"],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            # Confidence performance
+
+            st.markdown("### 2. Confidence-Level Performance")
+
+            st.caption(
+                "Shows whether stronger probability estimates "
+                "are translating into more correct predictions."
+            )
+
+            st.dataframe(
+                diagnostics["Confidence performance"],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            # Team performance
+
+            st.markdown("### 3. Team Prediction Performance")
+
+            st.dataframe(
+                diagnostics["Team performance"],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            # Incorrect predictions
+
+            st.markdown("### 4. Incorrect Predictions")
+
+            incorrect = diagnostics[
+                "Incorrect predictions"
+            ]
+
+            st.metric(
+                "Incorrect predictions",
+                len(incorrect)
             )
 
             with st.expander(
-                "View Historical Backtest Predictions"
+                "View Incorrect Predictions"
+            ):
+
+                if incorrect.empty:
+                    st.success(
+                        "No incorrect predictions."
+                    )
+                else:
+                    st.dataframe(
+                        incorrect,
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
+            # Skipped fixtures
+
+            st.markdown("### 5. Skipped Fixtures")
+
+            skipped = diagnostics[
+                "Skipped fixtures"
+            ]
+
+            st.metric(
+                "Skipped fixtures",
+                len(skipped)
+            )
+
+            with st.expander(
+                "View Skipped Fixtures and Reasons"
+            ):
+
+                if skipped.empty:
+                    st.success(
+                        "No fixtures were skipped."
+                    )
+                else:
+                    st.dataframe(
+                        skipped,
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
+            # Full historical predictions
+
+            with st.expander(
+                "View All Historical Backtest Predictions"
             ):
 
                 st.dataframe(
@@ -492,6 +615,14 @@ try:
                 f"Backtest could not be completed: {error}"
             )
 
+        except Exception as error:
+
+            st.error(
+                "An unexpected diagnostic error occurred."
+            )
+
+            st.exception(error)
+
     # --------------------------------------------------
     # FIXTURE SELECTION
     # --------------------------------------------------
@@ -500,12 +631,17 @@ try:
     st.subheader("🔮 Match Prediction")
 
     if len(teams) < 2:
-        st.error("Not enough teams found to make a prediction.")
+
+        st.error(
+            "Not enough teams found to make a prediction."
+        )
+
         st.stop()
 
     col1, col2 = st.columns(2)
 
     with col1:
+
         home_team = st.selectbox(
             "Home team",
             teams,
@@ -513,6 +649,7 @@ try:
         )
 
     with col2:
+
         away_options = [
             team for team in teams
             if team != home_team
@@ -637,6 +774,7 @@ try:
     # --------------------------------------------------
 
     with st.expander("View Team Coverage"):
+
         st.dataframe(
             pd.DataFrame({"Teams": teams}),
             use_container_width=True,
@@ -644,6 +782,7 @@ try:
         )
 
     with st.expander("View Historical Data"):
+
         st.dataframe(
             previous.tail(10),
             use_container_width=True,
@@ -651,6 +790,7 @@ try:
         )
 
     with st.expander("View Current Season Data"):
+
         st.dataframe(
             current.tail(10),
             use_container_width=True,
@@ -680,4 +820,5 @@ st.markdown(
     </div>
     """,
     unsafe_allow_html=True,
-)
+                       )
+        
