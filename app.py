@@ -15,6 +15,7 @@ from data_sources import (
 from tsukuyomi_engine import TsukuyomiV19
 from backtest import run_backtest, evaluate_backtest
 
+
 # --------------------------------------------------
 # PAGE CONFIGURATION
 # --------------------------------------------------
@@ -179,7 +180,6 @@ hr {
 # --------------------------------------------------
 
 st.subheader("⚽ Select Competition")
-
 
 if isinstance(LEAGUES, dict):
     league_names = list(LEAGUES.keys())
@@ -382,8 +382,115 @@ try:
     st.subheader("🏟️ Team Coverage")
 
     st.write(
-        f"**{len(teams)} teams detected** in the current-season dataset."
+        f"**{len(teams)} teams detected** "
+        "in the current-season dataset."
     )
+
+    # --------------------------------------------------
+    # BACKTESTING LABORATORY
+    # --------------------------------------------------
+
+    st.divider()
+    st.subheader("🧪 Backtesting Laboratory")
+
+    st.write(
+        "Test Tsukuyomi against completed historical "
+        "matches using chronological predictions."
+    )
+
+    st.caption(
+        "Each matchday is tested using only results "
+        "available before that matchday."
+    )
+
+    if st.button(
+        "🧪 RUN HISTORICAL BACKTEST",
+        use_container_width=True
+    ):
+
+        try:
+
+            with st.spinner(
+                "Running historical simulations..."
+            ):
+
+                backtest_results = run_backtest(
+                    previous,
+                    current
+                )
+
+                metrics = evaluate_backtest(
+                    backtest_results
+                )
+
+            st.success(
+                "Historical backtest completed."
+            )
+
+            st.markdown("### Backtest Performance")
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+                st.metric(
+                    "Matches Tested",
+                    metrics["Matches tested"]
+                )
+
+            with c2:
+                st.metric(
+                    "1X2 Accuracy",
+                    f'{metrics["1X2 accuracy (%)"]:.2f}%'
+                )
+
+            with c3:
+                st.metric(
+                    "1X2 Brier Score",
+                    metrics["1X2 Brier score"]
+                )
+
+            st.markdown("### Market Performance")
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+                st.metric(
+                    "Over 2.5 Brier",
+                    metrics["Over 2.5 Brier score"]
+                )
+
+            with c2:
+                st.metric(
+                    "Under 3.5 Brier",
+                    metrics["Under 3.5 Brier score"]
+                )
+
+            with c3:
+                st.metric(
+                    "BTTS Brier",
+                    metrics["BTTS Brier score"]
+                )
+
+            st.caption(
+                "For Brier scores, lower is better. "
+                "A score of zero represents perfect predictions."
+            )
+
+            with st.expander(
+                "View Historical Backtest Predictions"
+            ):
+
+                st.dataframe(
+                    backtest_results,
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        except ValueError as error:
+
+            st.warning(
+                f"Backtest could not be completed: {error}"
+            )
 
     # --------------------------------------------------
     # FIXTURE SELECTION
@@ -426,7 +533,9 @@ try:
         use_container_width=True
     ):
 
-        with st.spinner("Tsukuyomi is analysing the fixture..."):
+        with st.spinner(
+            "Tsukuyomi is analysing the fixture..."
+        ):
 
             engine = TsukuyomiV19(
                 previous=previous,
