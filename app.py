@@ -870,6 +870,48 @@ try:
 
             st.markdown("### Most Likely Result")
 
+
+            st.markdown("### Most Likely Result")
+
             st.success(
                 result["most_likely"]
-          
+            )
+
+            st.caption(
+                "Probabilities are model estimates, not guarantees."
+            )
+
+        except Exception as error:
+
+            st.error(
+                "The prediction engine encountered an error."
+            )
+
+            st.exception(error)
+
+
+# --------------------------------------------------
+# APPLICATION ERROR HANDLER
+# --------------------------------------------------
+
+except Exception as error:
+
+    st.error(
+        "Project Tsukuyomi encountered a data or loading error."
+    )
+
+    st.exception(error)
+
+
+# --------------------------------------------------
+# FOOTER
+# --------------------------------------------------
+
+st.divider()
+
+st.caption(
+    "🌙 PROJECT TSUKUYOMI | "
+    "V1.9 Prediction Engine | "
+    "The Art of Football Foresight"
+)
+
