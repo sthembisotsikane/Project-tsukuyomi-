@@ -20,19 +20,41 @@ def _validate_results(df, label):
 
     data = df.copy()
 
-    missing = [column for column in required if column not in data.columns]
+    missing = [
+        column for column in required
+        if column not in data.columns
+    ]
+
     if missing:
         raise ValueError(
-            f"{label} is missing required columns: {', '.join(missing)}"
+            f"{label} is missing required columns: "
+            f"{', '.join(missing)}"
         )
 
-    data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
-    data["FTHG"] = pd.to_numeric(data["FTHG"], errors="coerce")
-    data["FTAG"] = pd.to_numeric(data["FTAG"], errors="coerce")
+    data["Date"] = pd.to_datetime(
+        data["Date"],
+        errors="coerce",
+    )
+
+    data["FTHG"] = pd.to_numeric(
+        data["FTHG"],
+        errors="coerce",
+    )
+
+    data["FTAG"] = pd.to_numeric(
+        data["FTAG"],
+        errors="coerce",
+    )
 
     data = data.dropna(subset=required)
-    data["HomeTeam"] = data["HomeTeam"].astype(str).str.strip()
-    data["AwayTeam"] = data["AwayTeam"].astype(str).str.strip()
+
+    data["HomeTeam"] = (
+        data["HomeTeam"].astype(str).str.strip()
+    )
+
+    data["AwayTeam"] = (
+        data["AwayTeam"].astype(str).str.strip()
+    )
 
     data = data[
         (data["HomeTeam"] != "")
@@ -41,7 +63,9 @@ def _validate_results(df, label):
         & (data["FTAG"] >= 0)
     ]
 
-    return data.sort_values("Date").reset_index(drop=True)
+    return data.sort_values(
+        "Date"
+    ).reset_index(drop=True)
 
 
 @dataclass
@@ -59,29 +83,57 @@ class TsukuyomiV19:
 
     def __post_init__(self):
 
-        self.previous = _validate_results(self.previous, "Previous season")
-        self.current = _validate_results(self.current, "Current season")
+        self.previous = _validate_results(
+            self.previous,
+            "Previous season",
+        )
+
+        self.current = _validate_results(
+            self.current,
+            "Current season",
+        )
 
         if self.previous.empty:
-            raise ValueError("Previous-season data is empty.")
+            raise ValueError(
+                "Previous-season data is empty."
+            )
 
         self.promoted_previous = _validate_results(
             self.promoted_previous,
             "Promotion feeder history",
         )
 
-        self.baseline_home = float(self.previous["FTHG"].mean())
-        self.baseline_away = float(self.previous["FTAG"].mean())
+        self.baseline_home = float(
+            self.previous["FTHG"].mean()
+        )
 
-        if self.baseline_home <= 0 or self.baseline_away <= 0:
-            raise ValueError("Invalid league goal averages.")
+        self.baseline_away = float(
+            self.previous["FTAG"].mean()
+        )
 
+        if (
+            self.baseline_home <= 0
+            or self.baseline_away <= 0
+        ):
+            raise ValueError(
+                "Invalid league goal averages."
+            )
+
+        # Include all destination-league teams and
+        # promoted teams expected on the matchday.
         teams = (
             set(self.previous["HomeTeam"])
             | set(self.previous["AwayTeam"])
             | set(self.current["HomeTeam"])
             | set(self.current["AwayTeam"])
         )
+
+        if self.promoted_teams is not None:
+            teams.update(
+                str(team).strip()
+                for team in self.promoted_teams
+                if team is not None and str(team).strip()
+            )
 
         self.stats = {
             team: self._empty_team_stats()
@@ -117,7 +169,11 @@ class TsukuyomiV19:
                 | set(self.current["AwayTeam"])
             )
         else:
-            promoted = set(self.promoted_teams)
+            promoted = {
+                str(team).strip()
+                for team in self.promoted_teams
+                if team is not None and str(team).strip()
+            }
 
         destination_teams = (
             set(self.previous["HomeTeam"])
@@ -138,24 +194,41 @@ class TsukuyomiV19:
             conceded=("FTHG", "sum"),
         )
 
-        feeder_home_avg = float(feeder["FTHG"].mean())
-        feeder_away_avg = float(feeder["FTAG"].mean())
+        feeder_home_avg = float(
+            feeder["FTHG"].mean()
+        )
 
-        if feeder_home_avg <= 0 or feeder_away_avg <= 0:
+        feeder_away_avg = float(
+            feeder["FTAG"].mean()
+        )
+
+        if (
+            feeder_home_avg <= 0
+            or feeder_away_avg <= 0
+        ):
             return
 
         for team in promoted:
 
-            if team in destination_teams or team not in self.stats:
+            if team in destination_teams:
                 continue
 
-            if team not in feeder_home.index or team not in feeder_away.index:
+            if team not in self.stats:
+                continue
+
+            if (
+                team not in feeder_home.index
+                or team not in feeder_away.index
+            ):
                 continue
 
             home = feeder_home.loc[team]
             away = feeder_away.loc[team]
 
-            if home["played"] <= 0 or away["played"] <= 0:
+            if (
+                home["played"] <= 0
+                or away["played"] <= 0
+            ):
                 continue
 
             home_attack = (
@@ -177,19 +250,31 @@ class TsukuyomiV19:
             weight = PRIOR_MATCHES
 
             self.stats[team]["home_played"] = weight
+
             self.stats[team]["home_scored"] = (
-                weight * self.baseline_home * home_attack
+                weight
+                * self.baseline_home
+                * home_attack
             )
+
             self.stats[team]["home_conceded"] = (
-                weight * self.baseline_away * home_defence
+                weight
+                * self.baseline_away
+                * home_defence
             )
 
             self.stats[team]["away_played"] = weight
+
             self.stats[team]["away_scored"] = (
-                weight * self.baseline_away * away_attack
+                weight
+                * self.baseline_away
+                * away_attack
             )
+
             self.stats[team]["away_conceded"] = (
-                weight * self.baseline_home * away_defence
+                weight
+                * self.baseline_home
+                * away_defence
             )
 
     @staticmethod
@@ -204,7 +289,13 @@ class TsukuyomiV19:
             "away_conceded": 0.0,
         }
 
-    def update_team(self, home, away, home_goals, away_goals):
+    def update_team(
+        self,
+        home,
+        away,
+        home_goals,
+        away_goals,
+    ):
 
         if home not in self.stats:
             self.stats[home] = self._empty_team_stats()
@@ -223,41 +314,69 @@ class TsukuyomiV19:
     def calculate_xg(self, home_team, away_team):
 
         if home_team not in self.stats:
-            raise ValueError(f"Missing team data: {home_team}")
+            raise ValueError(
+                f"Missing team data: {home_team}"
+            )
 
         if away_team not in self.stats:
-            raise ValueError(f"Missing team data: {away_team}")
+            raise ValueError(
+                f"Missing team data: {away_team}"
+            )
 
         home = self.stats[home_team]
         away = self.stats[away_team]
 
         home_attack = (
-            (home["home_scored"] + PRIOR_MATCHES * self.baseline_home)
+            (
+                home["home_scored"]
+                + PRIOR_MATCHES * self.baseline_home
+            )
             / (home["home_played"] + PRIOR_MATCHES)
         ) / self.baseline_home
 
         home_defence = (
-            (home["home_conceded"] + PRIOR_MATCHES * self.baseline_away)
+            (
+                home["home_conceded"]
+                + PRIOR_MATCHES * self.baseline_away
+            )
             / (home["home_played"] + PRIOR_MATCHES)
         ) / self.baseline_away
 
         away_attack = (
-            (away["away_scored"] + PRIOR_MATCHES * self.baseline_away)
+            (
+                away["away_scored"]
+                + PRIOR_MATCHES * self.baseline_away
+            )
             / (away["away_played"] + PRIOR_MATCHES)
         ) / self.baseline_away
 
         away_defence = (
-            (away["away_conceded"] + PRIOR_MATCHES * self.baseline_home)
+            (
+                away["away_conceded"]
+                + PRIOR_MATCHES * self.baseline_home
+            )
             / (away["away_played"] + PRIOR_MATCHES)
         ) / self.baseline_home
 
-        home_xg = self.baseline_home * home_attack * away_defence
-        away_xg = self.baseline_away * away_attack * home_defence
+        home_xg = (
+            self.baseline_home
+            * home_attack
+            * away_defence
+        )
+
+        away_xg = (
+            self.baseline_away
+            * away_attack
+            * home_defence
+        )
 
         return max(home_xg, 0.01), max(away_xg, 0.01)
 
     @staticmethod
-    def _poisson_probability(goals, expected_goals):
+    def _poisson_probability(
+        goals,
+        expected_goals,
+    ):
 
         return (
             math.exp(-expected_goals)
@@ -282,12 +401,24 @@ class TsukuyomiV19:
             for i in range(MAX_GOALS + 1)
         ])
 
-        matrix = np.outer(home_probs, away_probs)
+        matrix = np.outer(
+            home_probs,
+            away_probs,
+        )
+
         matrix = matrix / matrix.sum()
 
-        home_win = float(np.tril(matrix, -1).sum())
-        draw = float(np.trace(matrix))
-        away_win = float(np.triu(matrix, 1).sum())
+        home_win = float(
+            np.tril(matrix, -1).sum()
+        )
+
+        draw = float(
+            np.trace(matrix)
+        )
+
+        away_win = float(
+            np.triu(matrix, 1).sum()
+        )
 
         over_25 = float(
             sum(
@@ -307,7 +438,9 @@ class TsukuyomiV19:
             )
         )
 
-        btts_yes = float(matrix[1:, 1:].sum())
+        btts_yes = float(
+            matrix[1:, 1:].sum()
+        )
 
         most_likely = max(
             [
@@ -330,5 +463,5 @@ class TsukuyomiV19:
             "under_3_5": round(under_35, 4),
             "btts_yes": round(btts_yes, 4),
             "most_likely": most_likely,
-            }
+                }
         
