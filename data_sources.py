@@ -1,3 +1,4 @@
+
 """Multi-league data loading for Project Tsukuyomi V1.9."""
 
 from __future__ import annotations
@@ -8,32 +9,49 @@ import pandas as pd
 import streamlit as st
 
 
-BASE_URL = (
-    "https://raw.githubusercontent.com/"
-    "oladeeayo/open-matchday/master/data"
-)
-
 SEASON = "2627"
 PREVIOUS_SEASON = "2526"
 
 ROOT = Path(__file__).resolve().parent
-HISTORY_DIR = ROOT / "data" / "history"
+DATA_DIR = ROOT / "data"
+HISTORY_DIR = DATA_DIR / "history"
+CURRENT_DIR = DATA_DIR / "current"
+NAMES_FILE = DATA_DIR / "names.csv"
 
 
-LEAGUES = {
-    "English Premier League": "ENG_1_premier-league",
-    "English Championship": "ENG_2_championship",
-    "Bundesliga": "GER_1_bundesliga",
-    "Bundesliga 2": "GER_2_2-bundesliga",
-    "Saudi Pro League": "SAU_1_pro-league",
-    "Serie A": "ITA_1_serie-a",
-    "La Liga": "ESP_1_la-liga",
-    "French Ligue 1": "FRA_1_ligue-1",
-    "Belgian Pro League": "BEL_1_pro-league",
-    "Turkish Super Lig": "TUR_1_super-lig",
-    "Primeira Liga": "POR_1_primeira-liga",
-    "Eredivisie": "NED_1_eredivisie",
-}
+def load_league_names():
+    """Load league names and flags from names.csv."""
+
+    if not NAMES_FILE.exists():
+        raise FileNotFoundError("data/names.csv not found.")
+
+    df = pd.read_csv(NAMES_FILE)
+
+    required = ["league_code", "league_name", "flag"]
+
+    if not all(col in df.columns for col in required):
+        raise ValueError("names.csv has incorrect columns.")
+
+    if df["league_code"].duplicated().any():
+        raise ValueError("Duplicate league codes in names.csv.")
+
+    if df["league_name"].duplicated().any():
+        raise ValueError("Duplicate league names in names.csv.")
+
+    return df
+
+
+LEAGUE_TABLE = load_league_names()
+
+LEAGUES = dict(zip(
+    LEAGUE_TABLE["league_name"],
+    LEAGUE_TABLE["league_code"],
+))
+
+LEAGUE_FLAGS = dict(zip(
+    LEAGUE_TABLE["league_name"],
+    LEAGUE_TABLE["flag"],
+))
 
 
 ALIASES = {
@@ -91,13 +109,8 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
             .replace(ALIASES)
         )
 
-    out["FTHG"] = pd.to_numeric(
-        out["FTHG"], errors="coerce"
-    )
-
-    out["FTAG"] = pd.to_numeric(
-        out["FTAG"], errors="coerce"
-    )
+    out["FTHG"] = pd.to_numeric(out["FTHG"], errors="coerce")
+    out["FTAG"] = pd.to_numeric(out["FTAG"], errors="coerce")
 
     out = out.dropna(subset=CANONICAL)
 
@@ -116,82 +129,90 @@ def normalize_csv(df: pd.DataFrame) -> pd.DataFrame:
             ["Date", "HomeTeam", "AwayTeam"],
             keep="last",
         )
-        .sort_values(
-            ["Date", "HomeTeam", "AwayTeam"]
-        )
+        .sort_values(["Date", "HomeTeam", "AwayTeam"])
         .reset_index(drop=True)
     )
 
 
-@st.cache_data(ttl=21600, show_spinner=False)
-def _download_current(url: str) -> pd.DataFrame:
-    """Cache current-season downloads for six hours."""
-
-    return pd.read_csv(url)
-
-
-def fetch_current_data(league: str) -> pd.DataFrame:
-    """Fetch completed current-season results."""
+def find_league_file(
+    league: str,
+    season: str,
+    folder: Path,
+) -> Path | None:
+    """Find a league CSV using its code and season."""
 
     if league not in LEAGUES:
         raise ValueError(f"Unknown league: {league}")
 
-    folder = LEAGUES[league]
+    code = LEAGUES[league]
 
-    url = (
-        f"{BASE_URL}/{folder}/"
-        f"results_{SEASON}.csv"
+    matches = list(
+        folder.glob(f"{code}_*_{season}.csv")
     )
 
-    try:
-        raw = _download_current(url)
-        current = normalize_csv(raw)
-
-    except Exception as exc:
-        raise RuntimeError(
-            f"Could not download {league} results: {exc}"
-        ) from exc
-
-    if current.empty:
+    if len(matches) > 1:
         raise ValueError(
-            f"No valid completed results found for {league}."
+            f"Multiple {season} files found for {league}."
         )
 
-    return current
+    if not matches:
+        return None
+
+    return matches[0]
 
 
-def load_previous_data(league: str) -> pd.DataFrame | None:
-    """Load historical results from data/history."""
+def read_league_file(
+    league: str,
+    season: str,
+    folder: Path,
+) -> pd.DataFrame | None:
+    """Read and normalize a league CSV."""
 
-    if league not in LEAGUES:
-        raise ValueError(f"Unknown league: {league}")
+    path = find_league_file(league, season, folder)
 
-    folder = LEAGUES[league]
-
-    path = (
-        HISTORY_DIR
-        / f"{folder}_{PREVIOUS_SEASON}.csv"
-    )
-
-    if not path.exists():
+    if path is None:
         return None
 
     try:
-        previous = normalize_csv(
-            pd.read_csv(path)
-        )
-
+        df = normalize_csv(pd.read_csv(path))
     except Exception as exc:
         raise RuntimeError(
-            f"Historical data error for {league}: {exc}"
+            f"Data error for {league}: {exc}"
         ) from exc
 
-    if previous.empty:
+    if df.empty:
         raise ValueError(
-            f"Historical data for {league} is empty."
+            f"No valid results found in {path.name}."
         )
 
-    return previous
+    return df
+
+
+def load_previous_data(league: str) -> pd.DataFrame | None:
+    """Load previous-season results."""
+
+    return read_league_file(
+        league,
+        PREVIOUS_SEASON,
+        HISTORY_DIR,
+    )
+
+
+def fetch_current_data(league: str) -> pd.DataFrame:
+    """Load current-season results."""
+
+    current = read_league_file(
+        league,
+        SEASON,
+        CURRENT_DIR,
+    )
+
+    if current is None:
+        raise FileNotFoundError(
+            f"Current-season file missing for {league}."
+        )
+
+    return current
 
 
 def fetch_automatic_data(league: str):
@@ -213,10 +234,7 @@ def merge_uploaded(
         return base.copy()
 
     combined = pd.concat(
-        [
-            base,
-            normalize_csv(uploaded),
-        ],
+        [base, normalize_csv(uploaded)],
         ignore_index=True,
     )
 
@@ -225,8 +243,6 @@ def merge_uploaded(
             ["Date", "HomeTeam", "AwayTeam"],
             keep="last",
         )
-        .sort_values(
-            ["Date", "HomeTeam", "AwayTeam"]
-        )
+        .sort_values(["Date", "HomeTeam", "AwayTeam"])
         .reset_index(drop=True)
-        )
+    )
