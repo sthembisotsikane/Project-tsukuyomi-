@@ -8,6 +8,7 @@ from data_sources import (
     LEAGUES,
     LEAGUE_FLAGS,
     fetch_automatic_data,
+    fetch_feeder_data,
     normalize_csv,
     merge_uploaded,
 )
@@ -186,10 +187,11 @@ hr {
 
 st.subheader("⚽ Select Competition")
 
-if isinstance(LEAGUES, dict):
-    league_names = list(LEAGUES.keys())
-else:
-    league_names = list(LEAGUES)
+league_names = (
+    list(LEAGUES.keys())
+    if isinstance(LEAGUES, dict)
+    else list(LEAGUES)
+)
 
 
 def league_flag(league):
@@ -201,7 +203,9 @@ def league_flag(league):
 selected_league = st.selectbox(
     "Choose league",
     league_names,
-    format_func=lambda name: f"{league_flag(name)}  {name}",
+    format_func=lambda name: (
+        f"{league_flag(name)}  {name}"
+    ),
 )
 
 
@@ -223,6 +227,36 @@ data_mode = st.sidebar.radio(
 st.sidebar.caption(
     "V1.9 prediction mathematics preserved."
 )
+
+
+# --------------------------------------------------
+# PROMOTION FEEDER DATA
+# --------------------------------------------------
+
+promoted_previous = None
+
+try:
+    promoted_previous = fetch_feeder_data(
+        selected_league
+    )
+
+except Exception as error:
+    st.warning(
+        f"Promotion feeder data could not be loaded: {error}"
+    )
+
+if (
+    promoted_previous is not None
+    and not promoted_previous.empty
+):
+    st.sidebar.success(
+        "Promotion bridge: feeder history loaded."
+    )
+else:
+    st.sidebar.info(
+        "Promotion bridge: no feeder history assigned "
+        "to this competition."
+    )
 
 
 # --------------------------------------------------
@@ -264,7 +298,7 @@ try:
 
             current = merge_uploaded(
                 current,
-                supplement
+                supplement,
             )
 
     elif data_mode == "Manual Only":
@@ -283,7 +317,10 @@ try:
             key=f"current_{selected_league}",
         )
 
-        if previous_file is not None and current_file is not None:
+        if (
+            previous_file is not None
+            and current_file is not None
+        ):
 
             previous = normalize_csv(
                 pd.read_csv(previous_file)
@@ -356,20 +393,20 @@ try:
     with col1:
         st.metric(
             "Historical matches",
-            len(previous)
+            len(previous),
         )
 
     with col2:
         st.metric(
             "Current season matches",
-            len(current)
+            len(current),
         )
 
     with col3:
 
         combined = pd.concat(
             [previous, current],
-            ignore_index=True
+            ignore_index=True,
         )
 
         duplicate_count = combined.duplicated(
@@ -382,7 +419,7 @@ try:
 
         st.metric(
             "Duplicate fixtures",
-            int(duplicate_count)
+            int(duplicate_count),
         )
 
     # --------------------------------------------------
@@ -420,7 +457,7 @@ try:
 
     if st.button(
         "🧪 RUN HISTORICAL BACKTEST",
-        use_container_width=True
+        use_container_width=True,
     ):
 
         try:
@@ -431,7 +468,8 @@ try:
 
                 backtest_results = run_backtest(
                     previous,
-                    current
+                    current,
+                    promoted_previous=promoted_previous,
                 )
 
                 metrics = evaluate_backtest(
@@ -457,19 +495,19 @@ try:
             with c1:
                 st.metric(
                     "Matches Tested",
-                    metrics["Matches tested"]
+                    metrics["Matches tested"],
                 )
 
             with c2:
                 st.metric(
                     "1X2 Accuracy",
-                    f'{metrics["1X2 accuracy (%)"]:.2f}%'
+                    f'{metrics["1X2 accuracy"]:.2f}%',
                 )
 
             with c3:
                 st.metric(
                     "1X2 Brier Score",
-                    metrics["1X2 Brier score"]
+                    metrics["1X2 Brier score"],
                 )
 
             st.markdown("### Market Performance")
@@ -479,19 +517,19 @@ try:
             with c1:
                 st.metric(
                     "Over 2.5 Brier",
-                    metrics["Over 2.5 Brier score"]
+                    metrics["Over 2.5 Brier score"],
                 )
 
             with c2:
                 st.metric(
                     "Under 3.5 Brier",
-                    metrics["Under 3.5 Brier score"]
+                    metrics["Under 3.5 Brier score"],
                 )
 
             with c3:
                 st.metric(
                     "BTTS Brier",
-                    metrics["BTTS Brier score"]
+                    metrics["BTTS Brier score"],
                 )
 
             st.caption(
@@ -506,19 +544,19 @@ try:
             st.divider()
             st.markdown("## 🔬 Prediction Diagnostics")
 
-            # Outcome performance
-
-            st.markdown("### 1. Home / Draw / Away Performance")
+            st.markdown(
+                "### 1. Home / Draw / Away Performance"
+            )
 
             st.dataframe(
-                diagnostics["Outcome performance"],
+                diagnostics["outcomes"],
                 use_container_width=True,
                 hide_index=True,
             )
 
-            # Confidence performance
-
-            st.markdown("### 2. Confidence-Level Performance")
+            st.markdown(
+                "### 2. Confidence-Level Performance"
+            )
 
             st.caption(
                 "Shows whether stronger probability estimates "
@@ -526,32 +564,30 @@ try:
             )
 
             st.dataframe(
-                diagnostics["Confidence performance"],
+                diagnostics["confidence"],
                 use_container_width=True,
                 hide_index=True,
             )
 
-            # Team performance
-
-            st.markdown("### 3. Team Prediction Performance")
+            st.markdown(
+                "### 3. Team Prediction Performance"
+            )
 
             st.dataframe(
-                diagnostics["Team performance"],
+                diagnostics["team_performance"],
                 use_container_width=True,
                 hide_index=True,
             )
-
-            # Incorrect predictions
 
             st.markdown("### 4. Incorrect Predictions")
 
             incorrect = diagnostics[
-                "Incorrect predictions"
+                "incorrect_predictions"
             ]
 
             st.metric(
                 "Incorrect predictions",
-                len(incorrect)
+                len(incorrect),
             )
 
             with st.expander(
@@ -569,17 +605,15 @@ try:
                         hide_index=True,
                     )
 
-            # Skipped fixtures
-
             st.markdown("### 5. Skipped Fixtures")
 
             skipped = diagnostics[
-                "Skipped fixtures"
+                "skipped_fixtures"
             ]
 
             st.metric(
                 "Skipped fixtures",
-                len(skipped)
+                len(skipped),
             )
 
             with st.expander(
@@ -597,8 +631,6 @@ try:
                         hide_index=True,
                     )
 
-            # Full historical predictions
-
             with st.expander(
                 "View All Historical Backtest Predictions"
             ):
@@ -609,16 +641,10 @@ try:
                     hide_index=True,
                 )
 
-        except ValueError as error:
-
-            st.warning(
-                f"Backtest could not be completed: {error}"
-            )
-
         except Exception as error:
 
             st.error(
-                "An unexpected diagnostic error occurred."
+                "The historical backtest encountered an error."
             )
 
             st.exception(error)
@@ -662,112 +688,131 @@ try:
         )
 
     # --------------------------------------------------
-    # V1.9 PREDICTION ENGINE
+    # PREDICTION ENGINE
     # --------------------------------------------------
 
     if st.button(
         "🌙 ANALYSE FIXTURE",
-        use_container_width=True
+        use_container_width=True,
     ):
 
-        with st.spinner(
-            "Tsukuyomi is analysing the fixture..."
-        ):
+        try:
 
-            engine = TsukuyomiV19(
-                previous=previous,
-                current=current,
+            with st.spinner(
+                "Tsukuyomi is analysing the fixture..."
+            ):
+
+                engine = TsukuyomiV19(
+                    previous=previous,
+                    current=current,
+                    promoted_previous=promoted_previous,
+                )
+
+                result = engine.predict(
+                    home_team,
+                    away_team,
+                )
+
+            st.divider()
+            st.subheader("📈 Prediction Results")
+
+            # ------------------------------------------
+            # 1X2 PROBABILITIES
+            # ------------------------------------------
+
+            st.markdown(
+                "### Match Result Probabilities"
             )
 
-            result = engine.predict(
-                home_team,
-                away_team
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+                st.metric(
+                    "Home Win",
+                    f"{result['home_win'] * 100:.2f}%",
+                )
+
+            with c2:
+                st.metric(
+                    "Draw",
+                    f"{result['draw'] * 100:.2f}%",
+                )
+
+            with c3:
+                st.metric(
+                    "Away Win",
+                    f"{result['away_win'] * 100:.2f}%",
+                )
+
+            # ------------------------------------------
+            # EXPECTED GOALS
+            # ------------------------------------------
+
+            st.markdown("### Expected Goals")
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+                st.metric(
+                    home_team,
+                    f"{result['home_xg']:.2f} xG",
+                )
+
+            with c2:
+                st.metric(
+                    away_team,
+                    f"{result['away_xg']:.2f} xG",
+                )
+
+            with c3:
+                st.metric(
+                    "Expected Total",
+                    f"{result['home_xg'] + result['away_xg']:.2f}",
+                )
+
+            # ------------------------------------------
+            # GOAL MARKETS
+            # ------------------------------------------
+
+            st.markdown("### Goal Markets")
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+                st.metric(
+                    "Over 2.5 Goals",
+                    f"{result['over_2_5'] * 100:.2f}%",
+                )
+
+            with c2:
+                st.metric(
+                    "Under 3.5 Goals",
+                    f"{result['under_3_5'] * 100:.2f}%",
+                )
+
+            with c3:
+                st.metric(
+                    "Both Teams To Score",
+                    f"{result['btts_yes'] * 100:.2f}%",
+                )
+
+            st.markdown("### Most Likely Result")
+
+            st.success(
+                result["most_likely"]
             )
 
-        st.divider()
-        st.subheader("📈 Prediction Results")
-
-        # 1X2 probabilities
-
-        st.markdown("### Match Result Probabilities")
-
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
-            st.metric(
-                "Home Win",
-                f"{result['P_Home'] * 100:.2f}%"
+            st.caption(
+                "Probabilities are model estimates, not guarantees."
             )
 
-        with c2:
-            st.metric(
-                "Draw",
-                f"{result['P_Draw'] * 100:.2f}%"
+        except Exception as error:
+
+            st.error(
+                "Prediction could not be completed."
             )
 
-        with c3:
-            st.metric(
-                "Away Win",
-                f"{result['P_Away'] * 100:.2f}%"
-            )
-
-        # Expected goals
-
-        st.markdown("### Expected Goals")
-
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
-            st.metric(
-                home_team,
-                f"{result['Home_xG']:.2f} xG"
-            )
-
-        with c2:
-            st.metric(
-                away_team,
-                f"{result['Away_xG']:.2f} xG"
-            )
-
-        with c3:
-            st.metric(
-                "Expected Total",
-                f"{result['Expected_total_goals']:.2f}"
-            )
-
-        # Goal markets
-
-        st.markdown("### Goal Markets")
-
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
-            st.metric(
-                "Over 2.5 Goals",
-                f"{result['P_Over25'] * 100:.2f}%"
-            )
-
-        with c2:
-            st.metric(
-                "Under 3.5 Goals",
-                f"{result['P_Under35'] * 100:.2f}%"
-            )
-
-        with c3:
-            st.metric(
-                "Both Teams To Score",
-                f"{result['P_BTTS'] * 100:.2f}%"
-            )
-
-        st.markdown("### Most Likely Result")
-
-        st.success(
-            str(result["Most_likely_1X2"])
-        )
-
-        st.caption(
-            "Probabilities are model estimates, not guarantees."
-        )
+            st.exception(error)
 
     # --------------------------------------------------
     # DATA PREVIEW
@@ -797,6 +842,19 @@ try:
             hide_index=True,
         )
 
+    if (
+        promoted_previous is not None
+        and not promoted_previous.empty
+    ):
+
+        with st.expander("View Promotion Feeder History"):
+
+            st.dataframe(
+                promoted_previous.tail(20),
+                use_container_width=True,
+                hide_index=True,
+            )
+
 except Exception as error:
 
     st.error(
@@ -820,5 +878,5 @@ st.markdown(
     </div>
     """,
     unsafe_allow_html=True,
-                       )
-        
+    )
+    
