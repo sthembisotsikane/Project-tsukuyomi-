@@ -20,6 +20,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+
 st.markdown("""
 <style>
 .block-container {
@@ -40,18 +41,24 @@ st.caption("Multi-League Football Prediction Platform | V1.9 Engine")
 
 
 # --------------------------------------------------
-# 1. SIDEBAR AND LEAGUE SELECTION
+# 1. MAIN PAGE LEAGUE SELECTION
+# --------------------------------------------------
+
+st.subheader("Select Competition")
+
+league = st.selectbox(
+    "Choose your league",
+    list(LEAGUES.keys()),
+    index=0,
+)
+
+# --------------------------------------------------
+# 2. SIDEBAR DATA CENTRE
 # --------------------------------------------------
 
 with st.sidebar:
 
     st.header("Data Centre")
-
-    league = st.selectbox(
-        "Select competition",
-        list(LEAGUES.keys()),
-        index=0,
-    )
 
     st.divider()
 
@@ -78,7 +85,7 @@ with st.sidebar:
 
 
 # --------------------------------------------------
-# 2. LOAD CURRENT-SEASON DATA
+# 3. LOAD CURRENT-SEASON DATA
 # --------------------------------------------------
 
 st.subheader("1. Football data")
@@ -110,20 +117,20 @@ if source_mode == "Automatic current + manual history":
 
 
 # --------------------------------------------------
-
-# --------------------------------------------------
-# 3. HISTORICAL DATA
+# 4. HISTORICAL DATA
 # --------------------------------------------------
 
 st.subheader("2. Historical dataset")
 
 if previous is not None:
+
     st.success(
         f"Saved historical data loaded automatically: "
         f"{len(previous)} matches."
     )
 
     with st.expander("Optional: replace historical data manually"):
+
         up_prev = st.file_uploader(
             "Upload replacement historical CSV",
             type=["csv"],
@@ -131,17 +138,21 @@ if previous is not None:
         )
 
         if up_prev is not None:
+
             try:
                 previous = normalize_csv(
                     pd.read_csv(up_prev)
                 )
+
                 st.success(
                     f"Replacement loaded: {len(previous)} matches."
                 )
+
             except Exception as exc:
                 st.error(f"Historical CSV error: {exc}")
 
 else:
+
     st.warning(
         f"No saved historical file found for {league}."
     )
@@ -153,20 +164,24 @@ else:
     )
 
     if up_prev is not None:
+
         try:
             previous = normalize_csv(
                 pd.read_csv(up_prev)
             )
+
             st.success(
                 f"Historical data loaded: {len(previous)} matches."
             )
+
         except Exception as exc:
+
             previous = None
             st.error(f"Historical CSV error: {exc}")
 
 
 # --------------------------------------------------
-# 4. MANUAL CURRENT-SEASON DATA
+# 5. MANUAL CURRENT-SEASON DATA
 # --------------------------------------------------
 
 if source_mode == "Manual only" or current is None:
@@ -224,7 +239,7 @@ else:
 
 
 # --------------------------------------------------
-# 5. DATA VALIDATION
+# 6. DATA VALIDATION
 # --------------------------------------------------
 
 if previous is not None and current is not None:
@@ -289,7 +304,7 @@ if previous is not None and current is not None:
 
 
 # --------------------------------------------------
-# 6. INITIALIZE V1.9 ENGINE
+# 7. INITIALIZE V1.9 ENGINE
 # --------------------------------------------------
 
 if previous is not None and current is not None:
@@ -313,6 +328,8 @@ if previous is not None and current is not None:
 
             st.divider()
             st.subheader("4. Fixture prediction")
+
+            # LEAGUE HAS ALREADY BEEN SELECTED ABOVE
 
             left, right = st.columns(2)
 
@@ -439,7 +456,7 @@ if previous is not None and current is not None:
                     st.json(result)
 
             # --------------------------------------
-            # 7. TEAM COVERAGE
+            # 8. TEAM COVERAGE
             # --------------------------------------
 
             st.divider()
@@ -461,7 +478,7 @@ if previous is not None and current is not None:
             )
 
             # --------------------------------------
-            # 8. DATA PREVIEW
+            # 9. DATA PREVIEW
             # --------------------------------------
 
             st.subheader("6. Data preview")
@@ -501,7 +518,7 @@ else:
 
 
 # --------------------------------------------------
-# 9. APPLICATION FOOTER
+# 10. APPLICATION FOOTER
 # --------------------------------------------------
 
 st.divider()
