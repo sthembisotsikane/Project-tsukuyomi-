@@ -17,7 +17,7 @@ from data_intelligence import (
     audit_raw_data,
     format_audit_report,
 )
-
+from team_intelligence import assess_teams
 from tsukuyomi_engine import TsukuyomiV19
 
 from backtest import (
