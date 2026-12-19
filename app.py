@@ -747,6 +747,7 @@ try:
                                     f"{key}: {value}"
                                 )
 
+                    
                     # ----------------------------------
                     # V1.9 PREDICTION PROBABILITIES
                     # ----------------------------------
@@ -788,9 +789,14 @@ try:
                             f"{prediction.get('under_3_5', 0) * 100:.1f}%",
                         )
 
+                        btts_probability = prediction.get(
+                            "btts_yes",
+                            prediction.get("btts", 0),
+                        )
+
                         st.write(
                             "**Both Teams to Score:**",
-                            f"{prediction.get('btts', 0) * 100:.1f}%",
+                            f"{btts_probability * 100:.1f}%",
                         )
 
                     else:
@@ -799,6 +805,7 @@ try:
                             "The V1.9 engine returned an unexpected "
                             "prediction format."
                         )
+
 
                     # ----------------------------------
                     # PHASE 4 — CONFIDENCE ENGINE
