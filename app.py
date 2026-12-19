@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
-
+from confidence_engine import assess_fixture_confidence
 from data_sources import (
     LEAGUES,
     LEAGUE_FLAGS,
