@@ -1,8 +1,6 @@
 
 from __future__ import annotations
 
-import pandas as pd
-
 
 def _is_complete(value):
     text = str(value).strip().upper()
@@ -29,15 +27,6 @@ def assess_fixture_confidence(
     away_report,
     prediction,
 ):
-    """
-    Phase 4 foundation.
-
-    Evaluates evidence and matchup indicators separately
-    from V1.9 probability calculations.
-
-    This version does not assign validated confidence
-    percentages or HIGH/MODERATE/LOW labels.
-    """
 
     result = {
         "Evidence Gate": "ABSTAIN",
@@ -46,6 +35,7 @@ def assess_fixture_confidence(
         "Decision": "ABSTAIN",
         "Reasons": [],
         "Diagnostics": {},
+        "Statistical Strength": {},
     }
 
     # ------------------------------------------
@@ -112,40 +102,40 @@ def assess_fixture_confidence(
             str(away_report["Away W-D-L"]).split("-")[0]
         )
 
-        home_average_scored = float(
+        home_scored = float(
             home_report["Home Average For"]
         )
 
-        away_average_scored = float(
+        away_scored = float(
             away_report["Away Average For"]
         )
 
-        home_average_conceded = float(
+        home_conceded = float(
             home_report["Home Average Against"]
         )
 
-        away_average_conceded = float(
+        away_conceded = float(
             away_report["Away Average Against"]
         )
 
         result["Diagnostics"] = {
             "Home wins in recent home sample": home_wins,
             "Away wins in recent away sample": away_wins,
-            "Home average goals scored": home_average_scored,
-            "Away average goals scored": away_average_scored,
-            "Home average goals conceded": home_average_conceded,
-            "Away average goals conceded": away_average_conceded,
+            "Home average goals scored": home_scored,
+            "Away average goals scored": away_scored,
+            "Home average goals conceded": home_conceded,
+            "Away average goals conceded": away_conceded,
         }
 
         if (
             home_wins > away_wins
-            and home_average_scored > away_average_conceded
+            and home_scored > away_conceded
         ):
             matchup = "HOME INDICATORS FAVOUR HOME TEAM"
 
         elif (
             away_wins > home_wins
-            and away_average_scored > home_average_conceded
+            and away_scored > home_conceded
         ):
             matchup = "AWAY INDICATORS FAVOUR AWAY TEAM"
 
@@ -162,7 +152,7 @@ def assess_fixture_confidence(
         )
 
     # ------------------------------------------
-    # 3. PROBABILITY PROFILE
+    # 3. PROBABILITY VALIDATION
     # ------------------------------------------
 
     probability_keys = (
@@ -174,29 +164,101 @@ def assess_fixture_confidence(
         "btts_yes",
     )
 
-    missing_probabilities = [
-        key for key in probability_keys
-        if key not in prediction
-    ]
+    try:
+        probabilities = {
+            key: float(prediction[key])
+            for key in probability_keys
+        }
 
-    if missing_probabilities:
-        result["Probability Profile"] = "INCOMPLETE"
+        valid_probabilities = all(
+            0 <= value <= 1
+            for value in probabilities.values()
+        )
+
+        outcome_total = sum(
+            probabilities[key]
+            for key in ("home_win", "draw", "away_win")
+        )
+
+        if (
+            not valid_probabilities
+            or abs(outcome_total - 1.0) > 0.01
+        ):
+            raise ValueError("Invalid probability values.")
+
+    except (KeyError, TypeError, ValueError):
+        result["Probability Profile"] = "INVALID OR INCOMPLETE"
 
         result["Reasons"].append(
-            "One or more V1.9 probability outputs are missing."
+            "V1.9 probability outputs failed validation."
         )
+
+        result["Statistical Strength"] = {
+            "Status": "UNAVAILABLE"
+        }
 
     else:
         result["Probability Profile"] = "AVAILABLE"
 
+        # --------------------------------------
+        # 4. STATISTICAL STRENGTH
+        # --------------------------------------
+
+        outcomes = {
+            "Home Win": probabilities["home_win"],
+            "Draw": probabilities["draw"],
+            "Away Win": probabilities["away_win"],
+        }
+
+        ranked = sorted(
+            outcomes.items(),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+
+        leading_name, leading_probability = ranked[0]
+        second_name, second_probability = ranked[1]
+
+        probability_gap = (
+            leading_probability - second_probability
+        )
+
+        result["Statistical Strength"] = {
+            "Status": "DESCRIPTIVE — NOT CALIBRATED",
+            "Leading Outcome": leading_name,
+            "Leading Probability": round(
+                leading_probability * 100, 2
+            ),
+            "Second Outcome": second_name,
+            "Second Probability": round(
+                second_probability * 100, 2
+            ),
+            "Probability Gap": round(
+                probability_gap * 100, 2
+            ),
+            "Home Win Probability": round(
+                probabilities["home_win"] * 100, 2
+            ),
+            "Draw Probability": round(
+                probabilities["draw"] * 100, 2
+            ),
+            "Away Win Probability": round(
+                probabilities["away_win"] * 100, 2
+            ),
+        }
+
     # ------------------------------------------
-    # 4. INITIAL DECISION
+    # 5. INITIAL DECISION
     # ------------------------------------------
 
-    if evidence_passed:
-        result["Decision"] = "ELIGIBLE FOR FURTHER ASSESSMENT"
+    if (
+        evidence_passed
+        and result["Probability Profile"] == "AVAILABLE"
+    ):
+        result["Decision"] = (
+            "ELIGIBLE FOR FURTHER ASSESSMENT"
+        )
     else:
         result["Decision"] = "ABSTAIN"
 
     return result
-    
