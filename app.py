@@ -885,19 +885,20 @@ try:
                                     "Statistical strength is unavailable."
                                 )
 
-                        else:
-
-                            st.warning(
-                                "Statistical strength is unavailable."
-                            )
-
-                    else:
+                                            else:
 
                         st.warning(
-                            "Confidence assessment requires valid "
-                            "V1.9 prediction probabilities."
+                            "Statistical strength is unavailable."
                         )
- --------------------------------------------------
+
+                else:
+
+                    st.warning(
+                        "Confidence assessment requires valid "
+                        "V1.9 prediction probabilities."
+                    )
+
+    # --------------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
     # --------------------------------------------------
 
