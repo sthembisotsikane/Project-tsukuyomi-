@@ -994,6 +994,46 @@ try:
 
                 st.markdown("### 🌙 Phase 4 — Confidence Engine")
 
+                # ------------------------------------------
+                # PHASE 4.1 — STATISTICAL STRENGTH
+                # ------------------------------------------
+
+                statistical = confidence_result["Statistical Strength"]
+
+                st.markdown("#### 📊 Statistical Strength")
+
+                if statistical.get("Status") == "DESCRIPTIVE — NOT CALIBRATED":
+
+                    st.write(
+                        "Leading outcome:",
+                        statistical["Leading Outcome"],
+                    )
+
+                    st.metric(
+                        "Leading probability",
+                        f'{statistical["Leading Probability"]:.2f}%',
+                    )
+
+                    st.metric(
+                        "Second probability",
+                        f'{statistical["Second Probability"]:.2f}%',
+                    )
+
+                    st.metric(
+                        "Probability gap",
+                        f'{statistical["Probability Gap"]:.2f} percentage points',
+                    )
+
+                    st.caption(
+                        "Descriptive probability analysis only. "
+                        "Historical calibration is still required."
+                    )
+
+                else:
+                    st.warning(
+                        "Statistical strength is unavailable."
+                    )
+
                 st.write(
                     "Evidence Gate:",
                     confidence_result["Evidence Gate"],
