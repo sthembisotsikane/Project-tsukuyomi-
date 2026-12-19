@@ -824,6 +824,7 @@ try:
                             st.json(diagnostics)
 
                         # ----------------------------------
+                        
                         # PHASE 4.1 — STATISTICAL STRENGTH
                         # ----------------------------------
 
@@ -852,29 +853,37 @@ try:
                                 ),
                             )
 
-                            strength_col1, strength_col2, strength_col3 = (
-                                st.columns(3)
-                            )
+                            if statistical.get("Status") != "UNAVAILABLE":
 
-                            strength_col1.metric(
-                                "Leading Probability",
-                                f"{statistical.get('Leading Probability', 0) * 100:.2f}%",
-                            )
+                                strength_col1, strength_col2, strength_col3 = (
+                                    st.columns(3)
+                                )
 
-                            strength_col2.metric(
-                                "Second Probability",
-                                f"{statistical.get('Second Probability', 0) * 100:.2f}%",
-                            )
+                                strength_col1.metric(
+                                    "Leading Probability",
+                                    f"{statistical.get('Leading Probability', 0):.2f}%",
+                                )
 
-                            strength_col3.metric(
-                                "Probability Gap",
-                                f"{statistical.get('Probability Gap', 0) * 100:.2f}%",
-                            )
+                                strength_col2.metric(
+                                    "Second Probability",
+                                    f"{statistical.get('Second Probability', 0):.2f}%",
+                                )
 
-                            st.caption(
-                                "Descriptive probability analysis only. "
-                                "Historical calibration is still required."
-                            )
+                                strength_col3.metric(
+                                    "Probability Gap",
+                                    f"{statistical.get('Probability Gap', 0):.2f}%",
+                                )
+
+                                st.caption(
+                                    "Descriptive probability analysis only. "
+                                    "Historical calibration is still required."
+                                )
+
+                            else:
+
+                                st.warning(
+                                    "Statistical strength is unavailable."
+                                )
 
                         else:
 
@@ -888,8 +897,7 @@ try:
                             "Confidence assessment requires valid "
                             "V1.9 prediction probabilities."
                         )
-
-    # --------------------------------------------------
+ --------------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
     # --------------------------------------------------
 
