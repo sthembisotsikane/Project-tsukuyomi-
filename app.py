@@ -561,6 +561,11 @@ try:
     # TEAM COVERAGE
     # ----------------------------------------------
 
+   
+    # ----------------------------------------------
+    # TEAM COVERAGE
+    # ----------------------------------------------
+
     teams = sorted(
         set(current["HomeTeam"].dropna())
         | set(current["AwayTeam"].dropna())
@@ -574,6 +579,220 @@ try:
     )
 
     # ----------------------------------------------
+    # PHASE 2: TEAM INTELLIGENCE
+    # ----------------------------------------------
+
+    st.divider()
+
+    st.subheader("🧠 Phase 2 — Team Intelligence")
+
+    st.caption(
+        "Each team is assessed independently before "
+        "the evidence is combined at fixture level. "
+        "V1.9 prediction mathematics remain unchanged."
+    )
+
+    try:
+
+        team_reports = assess_teams(
+            previous=previous,
+            current=current,
+            feeder=promoted_previous,
+        )
+
+        if team_reports.empty:
+
+            st.warning(
+                "Team Intelligence could not find "
+                "usable team records."
+            )
+
+        else:
+
+            # ----------------------------------
+            # TEAM EVIDENCE SUMMARY
+            # ----------------------------------
+
+            sufficient = team_reports[
+                team_reports["Evidence Status"]
+                == "INITIAL EVIDENCE REQUIREMENTS MET"
+            ]
+
+            limited = team_reports[
+                team_reports["Evidence Status"]
+                == "EVIDENCE LIMITATIONS"
+            ]
+
+            abstained = team_reports[
+                team_reports["Evidence Status"]
+                .str.startswith("ABSTAIN")
+            ]
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+
+                st.metric(
+                    "Evidence requirements met",
+                    len(sufficient),
+                )
+
+            with c2:
+
+                st.metric(
+                    "Evidence limitations",
+                    len(limited),
+                )
+
+            with c3:
+
+                st.metric(
+                    "Abstentions",
+                    len(abstained),
+                )
+
+            # ----------------------------------
+            # FULL TEAM INTELLIGENCE REPORT
+            # ----------------------------------
+
+            st.markdown(
+                "### Independent Team Assessments"
+            )
+
+            st.dataframe(
+                team_reports,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            # ----------------------------------
+            # INDIVIDUAL TEAM INSPECTION
+            # ----------------------------------
+
+            st.markdown(
+                "### Inspect Individual Team"
+            )
+
+            selected_team = st.selectbox(
+                "Choose a team to inspect",
+                team_reports["Team"].tolist(),
+                key="team_intelligence_selection",
+            )
+
+            selected_report = team_reports[
+                team_reports["Team"] == selected_team
+            ]
+
+            if not selected_report.empty:
+
+                report = selected_report.iloc[0]
+
+                st.markdown(
+                    f"#### {selected_team}"
+                )
+
+                c1, c2, c3 = st.columns(3)
+
+                with c1:
+
+                    st.metric(
+                        "Historical matches",
+                        int(report["Historical Matches"]),
+                    )
+
+                with c2:
+
+                    st.metric(
+                        "Current matches",
+                        int(report["Current Matches"]),
+                    )
+
+                with c3:
+
+                    st.metric(
+                        "Feeder matches",
+                        int(report["Feeder Matches"]),
+                    )
+
+                st.markdown("**Home evidence — last five home matches**")
+
+                st.write(
+                    f'Coverage: {report["Recent Home Matches"]}'
+                )
+
+                st.write(
+                    f'W-D-L: {report["Home W-D-L"]}'
+                )
+
+                st.write(
+                    f'Goals scored: {report["Home Goals For"]}'
+                )
+
+                st.write(
+                    f'Goals conceded: {report["Home Goals Against"]}'
+                )
+
+                st.write(
+                    f'Average scored: {report["Home Average For"]}'
+                )
+
+                st.write(
+                    f'Average conceded: {report["Home Average Against"]}'
+                )
+
+                st.write(
+                    f'Recent scores: {report["Home Recent Scores"]}'
+                )
+
+                st.markdown("**Away evidence — last five away matches**")
+
+                st.write(
+                    f'Coverage: {report["Recent Away Matches"]}'
+                )
+
+                st.write(
+                    f'W-D-L: {report["Away W-D-L"]}'
+                )
+
+                st.write(
+                    f'Goals scored: {report["Away Goals For"]}'
+                )
+
+                st.write(
+                    f'Goals conceded: {report["Away Goals Against"]}'
+                )
+
+                st.write(
+                    f'Average scored: {report["Away Average For"]}'
+                )
+
+                st.write(
+                    f'Average conceded: {report["Away Average Against"]}'
+                )
+
+                st.write(
+                    f'Recent scores: {report["Away Recent Scores"]}'
+                )
+
+                st.markdown("**Evidence conclusion**")
+
+                st.write(
+                    report["Evidence Status"]
+                )
+
+                st.write(
+                    "Limitations: "
+                    + report["Limitations"]
+                )
+
+    except Exception as error:
+
+        st.error(
+            "Team Intelligence assessment failed."
+        )
+
+        st.exception(error)
+ ----------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
     # ----------------------------------------------
 
