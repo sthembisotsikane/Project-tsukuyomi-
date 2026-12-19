@@ -17,7 +17,9 @@ from data_intelligence import (
     audit_raw_data,
     format_audit_report,
 )
+
 from team_intelligence import assess_teams
+
 from tsukuyomi_engine import TsukuyomiV19
 
 from backtest import (
@@ -561,11 +563,6 @@ try:
     # TEAM COVERAGE
     # ----------------------------------------------
 
-   
-    # ----------------------------------------------
-    # TEAM COVERAGE
-    # ----------------------------------------------
-
     teams = sorted(
         set(current["HomeTeam"].dropna())
         | set(current["AwayTeam"].dropna())
@@ -609,10 +606,6 @@ try:
 
         else:
 
-            # ----------------------------------
-            # TEAM EVIDENCE SUMMARY
-            # ----------------------------------
-
             sufficient = team_reports[
                 team_reports["Evidence Status"]
                 == "INITIAL EVIDENCE REQUIREMENTS MET"
@@ -651,10 +644,6 @@ try:
                     len(abstained),
                 )
 
-            # ----------------------------------
-            # FULL TEAM INTELLIGENCE REPORT
-            # ----------------------------------
-
             st.markdown(
                 "### Independent Team Assessments"
             )
@@ -664,10 +653,6 @@ try:
                 use_container_width=True,
                 hide_index=True,
             )
-
-            # ----------------------------------
-            # INDIVIDUAL TEAM INSPECTION
-            # ----------------------------------
 
             st.markdown(
                 "### Inspect Individual Team"
@@ -714,7 +699,9 @@ try:
                         int(report["Feeder Matches"]),
                     )
 
-                st.markdown("**Home evidence — last five home matches**")
+                st.markdown(
+                    "**Home evidence — last five home matches**"
+                )
 
                 st.write(
                     f'Coverage: {report["Recent Home Matches"]}'
@@ -744,7 +731,9 @@ try:
                     f'Recent scores: {report["Home Recent Scores"]}'
                 )
 
-                st.markdown("**Away evidence — last five away matches**")
+                st.markdown(
+                    "**Away evidence — last five away matches**"
+                )
 
                 st.write(
                     f'Coverage: {report["Recent Away Matches"]}'
@@ -792,7 +781,8 @@ try:
         )
 
         st.exception(error)
- ----------------------------------------------
+
+    # ----------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
     # ----------------------------------------------
 
@@ -828,10 +818,6 @@ try:
                 use_container_width=True,
                 hide_index=True,
             )
-
-            # ----------------------------------
-            # CORRECTED PROMOTION CLASSIFICATION
-            # ----------------------------------
 
             status = (
                 promotion_report["Status"]
@@ -911,6 +897,11 @@ try:
     # BACKTESTING LABORATORY
     # ----------------------------------------------
 
+    
+    # ----------------------------------------------
+    # BACKTESTING LABORATORY
+    # ----------------------------------------------
+
     st.divider()
 
     st.subheader("🧪 Backtesting Laboratory")
@@ -953,10 +944,6 @@ try:
             st.success(
                 "Historical backtest and diagnostics completed."
             )
-
-            # ----------------------------------
-            # BACKTEST PERFORMANCE
-            # ----------------------------------
 
             st.markdown(
                 "### Backtest Performance"
@@ -1016,10 +1003,6 @@ try:
                 "For Brier scores, lower is better. "
                 "Zero represents perfect predictions."
             )
-
-            # ----------------------------------
-            # PREDICTION DIAGNOSTICS
-            # ----------------------------------
 
             st.divider()
 
@@ -1136,161 +1119,8 @@ try:
 
         except Exception as error:
 
-            
             st.error(
                 "The historical backtest encountered an error."
-            )
-
-            st.exception(error)
-
-    # ----------------------------------------------
-    # FIXTURE SELECTION
-    # ----------------------------------------------
-
-    st.divider()
-
-    st.subheader("🔮 Match Prediction")
-
-    if len(teams) < 2:
-
-        st.error(
-            "Not enough teams found to make a prediction."
-        )
-
-        st.stop()
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        home_team = st.selectbox(
-            "Home team",
-            teams,
-            key="home_team",
-        )
-
-    with col2:
-
-        away_options = [
-            team for team in teams
-            if team != home_team
-        ]
-
-        away_team = st.selectbox(
-            "Away team",
-            away_options,
-            key="away_team",
-        )
-
-    # ----------------------------------------------
-    # PREDICTION ENGINE
-    # ----------------------------------------------
-
-    if st.button(
-        "🌙 ANALYSE FIXTURE",
-        use_container_width=True,
-    ):
-
-        try:
-
-            with st.spinner(
-                "Tsukuyomi is analysing the fixture..."
-            ):
-
-                engine = TsukuyomiV19(
-                    previous=previous,
-                    current=current,
-                    promoted_previous=promoted_previous,
-                )
-
-                result = engine.predict(
-                    home_team,
-                    away_team,
-                )
-
-            st.divider()
-
-            st.subheader("📈 Prediction Results")
-
-            st.markdown("### Match Result Probabilities")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    "Home Win",
-                    f"{result['home_win'] * 100:.2f}%",
-                )
-
-            with c2:
-                st.metric(
-                    "Draw",
-                    f"{result['draw'] * 100:.2f}%",
-                )
-
-            with c3:
-                st.metric(
-                    "Away Win",
-                    f"{result['away_win'] * 100:.2f}%",
-                )
-
-            st.markdown("### Expected Goals")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    home_team,
-                    f"{result['home_xg']:.2f} xG",
-                )
-
-            with c2:
-                st.metric(
-                    away_team,
-                    f"{result['away_xg']:.2f} xG",
-                )
-
-            with c3:
-                st.metric(
-                    "Expected Total",
-                    f"{result['home_xg'] + result['away_xg']:.2f}",
-                )
-
-            st.markdown("### Goal Markets")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    "Over 2.5 Goals",
-                    f"{result['over_2_5'] * 100:.2f}%",
-                )
-
-            with c2:
-                st.metric(
-                    "Under 3.5 Goals",
-                    f"{result['under_3_5'] * 100:.2f}%",
-                )
-
-            with c3:
-                st.metric(
-                    "Both Teams To Score",
-                    f"{result['btts_yes'] * 100:.2f}%",
-                )
-
-            st.markdown("### Most Likely Result")
-
-            st.success(result["most_likely"])
-
-            st.caption(
-                "V1.9 probabilities are estimates, "
-                "not guarantees of match outcomes."
-            )
-
-        except Exception as error:
-
-            st.error(
-                "The fixture prediction encountered an error."
             )
 
             st.exception(error)
