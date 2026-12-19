@@ -253,6 +253,7 @@ def show_audit_report(report):
     )
 
     if report["status"] == "CLEAN":
+
         st.success(
             f"{report['label']}: No raw-data issues detected."
         )
@@ -445,8 +446,6 @@ try:
 
     show_audit_report(current_audit)
 
-    supplement_audit = None
-
     if supplement_raw is not None:
 
         supplement_audit = audit_raw_data(
@@ -611,31 +610,74 @@ try:
                 hide_index=True,
             )
 
-            successful = (
-                promotion_report["Status"]
-                == "Successfully seeded"
-            ).sum()
+            # ----------------------------------
+            # CORRECTED PROMOTION CLASSIFICATION
+            # ----------------------------------
 
-            st.metric(
-                "Successfully seeded teams",
-                int(successful),
+            status = (
+                promotion_report["Status"]
+                .astype("string")
+                .str.strip()
             )
 
-            failed = promotion_report[
-                promotion_report["Status"]
-                != "Successfully seeded"
-            ]
+            successful = status.eq(
+                "Successfully seeded"
+            ).sum()
 
-            if failed.empty:
+            established = status.eq(
+                "Already in destination league"
+            ).sum()
+
+            needs_attention = ~status.isin([
+                "Successfully seeded",
+                "Already in destination league",
+            ])
+
+            attention_count = int(
+                needs_attention.sum()
+            )
+
+            c1, c2, c3 = st.columns(3)
+
+            with c1:
+
+                st.metric(
+                    "Successfully seeded",
+                    int(successful),
+                )
+
+            with c2:
+
+                st.metric(
+                    "Already in league",
+                    int(established),
+                )
+
+            with c3:
+
+                st.metric(
+                    "Requiring attention",
+                    attention_count,
+                )
+
+            if attention_count == 0:
 
                 st.success(
-                    "All detected promoted teams were successfully seeded."
+                    "All teams passed promotion bridge classification."
                 )
 
             else:
 
                 st.warning(
-                    f"{len(failed)} team(s) need attention."
+                    f"{attention_count} team(s) require investigation."
+                )
+
+                st.dataframe(
+                    promotion_report.loc[
+                        needs_attention
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
                 )
 
     except Exception as error:
@@ -693,9 +735,9 @@ try:
                 "Historical backtest and diagnostics completed."
             )
 
-            # --------------------------------------
+            # ----------------------------------
             # BACKTEST PERFORMANCE
-            # --------------------------------------
+            # ----------------------------------
 
             st.markdown(
                 "### Backtest Performance"
@@ -756,9 +798,9 @@ try:
                 "Zero represents perfect predictions."
             )
 
-            # --------------------------------------
+            # ----------------------------------
             # PREDICTION DIAGNOSTICS
-            # --------------------------------------
+            # ----------------------------------
 
             st.divider()
 
@@ -875,188 +917,4 @@ try:
 
         except Exception as error:
 
-            st.error(
-                "The historical backtest encountered an error."
-            )
-
-            st.exception(error)
-
-    # ----------------------------------------------
-    # FIXTURE SELECTION
-    # ----------------------------------------------
-
-    st.divider()
-
-    st.subheader("🔮 Match Prediction")
-
-    if len(teams) < 2:
-
-        st.error(
-            "Not enough teams found to make a prediction."
-        )
-
-        st.stop()
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        home_team = st.selectbox(
-            "Home team",
-            teams,
-            key="home_team",
-        )
-
-    with col2:
-
-        away_options = [
-            team for team in teams
-            if team != home_team
-        ]
-
-        away_team = st.selectbox(
-            "Away team",
-            away_options,
-            key="away_team",
-        )
-
-    # ----------------------------------------------
-    # PREDICTION ENGINE
-    # ----------------------------------------------
-
-    
-    if st.button(
-        "🌙 ANALYSE FIXTURE",
-        use_container_width=True,
-    ):
-
-        try:
-
-            with st.spinner(
-                "Tsukuyomi is analysing the fixture..."
-            ):
-
-                engine = TsukuyomiV19(
-                    previous=previous,
-                    current=current,
-                    promoted_previous=promoted_previous,
-                )
-
-                result = engine.predict(
-                    home_team,
-                    away_team,
-                )
-
-            st.divider()
-
-            st.subheader("📈 Prediction Results")
-
-            st.markdown("### Match Result Probabilities")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    "Home Win",
-                    f"{result['home_win'] * 100:.2f}%",
-                )
-
-            with c2:
-                st.metric(
-                    "Draw",
-                    f"{result['draw'] * 100:.2f}%",
-                )
-
-            with c3:
-                st.metric(
-                    "Away Win",
-                    f"{result['away_win'] * 100:.2f}%",
-                )
-
-            st.markdown("### Expected Goals")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    home_team,
-                    f"{result['home_xg']:.2f} xG",
-                )
-
-            with c2:
-                st.metric(
-                    away_team,
-                    f"{result['away_xg']:.2f} xG",
-                )
-
-            with c3:
-                st.metric(
-                    "Expected Total",
-                    f"{result['home_xg'] + result['away_xg']:.2f}",
-                )
-
-            st.markdown("### Goal Markets")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    "Over 2.5 Goals",
-                    f"{result['over_2_5'] * 100:.2f}%",
-                )
-
-            with c2:
-                st.metric(
-                    "Under 3.5 Goals",
-                    f"{result['under_3_5'] * 100:.2f}%",
-                )
-
-            with c3:
-                st.metric(
-                    "Both Teams To Score",
-                    f"{result['btts_yes'] * 100:.2f}%",
-                )
-
-            st.markdown("### Most Likely Result")
-
-            st.success(result["most_likely"])
-
-            st.caption(
-                "V1.9 probabilities are estimates, "
-                "not guarantees of match outcomes."
-            )
-
-        except Exception as error:
-
-            st.error(
-                "The fixture prediction encountered an error."
-            )
-
-            st.exception(error)
-
-
-# --------------------------------------------------
-# APPLICATION ERROR HANDLER
-# --------------------------------------------------
-
-except Exception as error:
-
-    st.error(
-        "Project Tsukuyomi encountered a data or loading error."
-    )
-
-    st.exception(error)
-
-
-# --------------------------------------------------
-# FOOTER
-# --------------------------------------------------
-
-st.divider()
-
-st.caption(
-    "🌙 PROJECT TSUKUYOMI | "
-    "V1.9 Prediction Engine | "
-    "The Art of Football Foresight"
-)
-
+            st.error
