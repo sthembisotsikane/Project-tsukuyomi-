@@ -985,6 +985,42 @@ confidence_result = assess_fixture_confidence(
 
                 st.markdown("### Intelligence Assessment")
 
+                # ------------------------------------------
+                # PHASE 4 — CONFIDENCE ENGINE
+                # ------------------------------------------
+
+                st.markdown("### 🌙 Phase 4 — Confidence Engine")
+
+                st.write(
+                    "Evidence Gate:",
+                    confidence_result["Evidence Gate"],
+                )
+
+                st.write(
+                    "Matchup Assessment:",
+                    confidence_result["Matchup Assessment"],
+                )
+
+                st.write(
+                    "Probability Profile:",
+                    confidence_result["Probability Profile"],
+                )
+
+                st.write(
+                    "Decision:",
+                    confidence_result["Decision"],
+                )
+
+                if confidence_result["Reasons"]:
+                    st.warning("Assessment limitations")
+
+                    for reason in confidence_result["Reasons"]:
+                        st.write(f"• {reason}")
+
+                if confidence_result["Diagnostics"]:
+                    with st.expander("Confidence Diagnostics"):
+                        st.json(confidence_result["Diagnostics"])
+
                 if home_ready and away_ready:
 
                     st.success(
