@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+
 from confidence_engine import assess_fixture_confidence
+
 from data_sources import (
     LEAGUES,
     LEAGUE_FLAGS,
@@ -27,7 +29,9 @@ from backtest import (
     evaluate_backtest,
     generate_diagnostics,
 )
+
 from calibration_engine import calculate_calibration
+
 
 # --------------------------------------------------
 # PAGE CONFIGURATION
@@ -41,188 +45,106 @@ st.set_page_config(
 
 
 # --------------------------------------------------
-# THEME AND ANIMATED HEADER
+# VISUAL DESIGN
 # --------------------------------------------------
 
-st.markdown("""
-<style>
+st.markdown(
+    """
+    <style>
 
-.stApp,
-[data-testid="stAppViewContainer"] {
-    background-color: #050505;
-    color: #F5F5F5;
-}
-
-[data-testid="stHeader"] {
-    background: #050505;
-}
-
-[data-testid="stSidebar"] {
-    background-color: #111111;
-}
-
-[data-testid="stSidebar"] * {
-    color: #F5F5F5;
-}
-
-.block-container {
-    padding-top: 1.4rem;
-    padding-bottom: 2rem;
-}
-
-[data-testid="stMetric"] {
-    background: #151515;
-    border: 1px solid #303030;
-    padding: 12px;
-    border-radius: 12px;
-}
-
-[data-baseweb="select"] > div {
-    background-color: #171717;
-    color: white;
-    border-color: #444444;
-}
-
-[data-testid="stExpander"] {
-    background-color: #111111;
-    border: 1px solid #303030;
-    border-radius: 10px;
-}
-
-.stButton > button {
-    background-color: #242424;
-    color: white;
-    border: 1px solid #666666;
-    border-radius: 8px;
-}
-
-.stButton > button:hover {
-    border-color: white;
-    color: white;
-}
-
-hr {
-    border-color: #333333;
-}
-
-.tsukuyomi-header {
-    text-align: center;
-    padding: 22px 5px 25px;
-}
-
-.moon {
-    font-size: 48px;
-    display: inline-block;
-    animation: moonPulse 3s ease-in-out infinite;
-    filter: drop-shadow(0 0 10px silver);
-}
-
-.tsukuyomi-title {
-    font-size: clamp(25px, 5vw, 48px);
-    font-weight: 900;
-    letter-spacing: 3px;
-    color: #eeeeee;
-    text-shadow: 0 0 12px #777777;
-    animation: silverShimmer 5s ease-in-out infinite;
-    margin: 8px 0;
-}
-
-.eye {
-    display: inline-block;
-    color: #ff1717;
-    font-size: 0.85em;
-    text-shadow: 0 0 8px red;
-    animation: eyePulse 2s ease-in-out infinite;
-}
-
-.subtitle {
-    color: #999999;
-    font-size: 11px;
-    letter-spacing: 4px;
-    margin-top: 12px;
-}
-
-@keyframes moonPulse {
-    0%, 100% {
-        transform: scale(1);
-        filter: drop-shadow(0 0 5px #888888);
+    .stApp {
+        background:
+            linear-gradient(
+                135deg,
+                #080d1b 0%,
+                #111a2e 50%,
+                #080d1b 100%
+            );
     }
-    50% {
-        transform: scale(1.12);
-        filter: drop-shadow(0 0 18px white);
-    }
-}
 
-@keyframes silverShimmer {
-    0%, 100% {
-        text-shadow: 0 0 8px #777777;
+    .main-title {
+        text-align: center;
+        font-size: 42px;
+        font-weight: 900;
+        letter-spacing: 4px;
+        color: #e8edf7;
+        margin-top: 10px;
+        margin-bottom: 0px;
     }
-    50% {
-        text-shadow: 0 0 22px white;
-    }
-}
 
-@keyframes eyePulse {
-    0%, 100% {
-        color: #aa0000;
-        text-shadow: 0 0 5px red;
+    .main-subtitle {
+        text-align: center;
+        font-size: 13px;
+        letter-spacing: 5px;
+        color: #9baac5;
+        margin-bottom: 30px;
     }
-    50% {
-        color: #ff7777;
-        text-shadow: 0 0 18px red;
+
+    .section-title {
+        color: #dce6fa;
+        font-weight: 800;
+        letter-spacing: 1px;
     }
-}
 
-</style>
+    div[data-testid="stMetric"] {
+        background: rgba(255,255,255,0.035);
+        border: 1px solid rgba(255,255,255,0.08);
+        padding: 14px;
+        border-radius: 12px;
+    }
 
-<div class="tsukuyomi-header">
-    <div class="moon">☾</div>
-    <div class="tsukuyomi-title">
-        PR<span class="eye">◉</span>JECT
-        TSUKUY<span class="eye">◉</span>MI
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+
+# --------------------------------------------------
+# PROJECT HEADER
+# --------------------------------------------------
+
+st.markdown(
+    """
+    <div class="main-title">
+        ☾ PR◉JECT TSUKUY◉MI
     </div>
-    <div class="subtitle">
+
+    <div class="main-subtitle">
         THE ART OF FOOTBALL FORESIGHT
     </div>
-</div>
-""", unsafe_allow_html=True)
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # --------------------------------------------------
-# LEAGUE SELECTION
+# COMPETITION SELECTION
 # --------------------------------------------------
 
 st.subheader("⚽ Select Competition")
 
-league_names = (
-    list(LEAGUES.keys())
-    if isinstance(LEAGUES, dict)
-    else list(LEAGUES)
-)
+league_names = list(LEAGUES.keys())
 
 
-def league_flag(league):
-    if isinstance(LEAGUE_FLAGS, dict):
-        return LEAGUE_FLAGS.get(league, "🌍")
-    return "🌍"
+def format_league(league):
+    flag = LEAGUE_FLAGS.get(league, "⚽")
+    return f"{flag}  {league}"
 
 
 selected_league = st.selectbox(
     "Choose league",
     league_names,
-    format_func=lambda name: (
-        f"{league_flag(name)}  {name}"
-    ),
+    format_func=format_league,
 )
 
 
 # --------------------------------------------------
-# DATA SOURCE SETTINGS
+# SIDEBAR CONTROLS
 # --------------------------------------------------
 
 st.sidebar.title("🌙 Tsukuyomi Controls")
 
-data_mode = st.sidebar.radio(
+data_source_mode = st.sidebar.radio(
     "Data source",
     [
         "Automatic",
@@ -235,58 +157,27 @@ st.sidebar.caption(
     "V1.9 prediction mathematics preserved."
 )
 
+st.sidebar.caption(
+    "Promotion bridge: feeder history loaded."
+)
+
 
 # --------------------------------------------------
-# DATA INTELLIGENCE DISPLAY
+# AUDIT REPORT DISPLAY
 # --------------------------------------------------
 
 def show_audit_report(report):
 
-    st.markdown(
-        f"#### {report['label']}"
-    )
+    if report is None:
+        st.info("No audit report available.")
+        return
 
-    summary = format_audit_report(report)
+    formatted_report = format_audit_report(report)
 
-    st.dataframe(
-        summary,
-        use_container_width=True,
-        hide_index=True,
-    )
-
-    if report["status"] == "CLEAN":
-
-        st.success(
-            f"{report['label']}: No raw-data issues detected."
-        )
-
-    elif report["status"] == "WARNING":
-
-        st.warning(
-            f"{report['label']}: Data-quality issues detected."
-        )
-
+    if formatted_report:
+        st.write(formatted_report)
     else:
-
-        st.error(
-            f"{report['label']}: Audit failed."
-        )
-
-    if report["issues"]:
-
-        with st.expander(
-            f"View {report['label']} audit findings"
-        ):
-
-            for issue in report["issues"]:
-                st.write(f"• {issue}")
-
-    if report["missing_columns"]:
-
-        st.error(
-            "Missing columns: "
-            + ", ".join(report["missing_columns"])
-        )
+        st.success("No raw-data issues detected.")
 
 
 # --------------------------------------------------
@@ -294,199 +185,110 @@ def show_audit_report(report):
 # --------------------------------------------------
 
 try:
+    # --------------------------------------------------
+    # DATA LOADING
+    # --------------------------------------------------
 
-    # ----------------------------------------------
-    # PROMOTION FEEDER DATA
-    # ----------------------------------------------
+    st.divider()
 
-    promoted_previous = None
+    st.markdown(
+        '<h3 class="section-title">🧠 Phase 1 — Data Intelligence</h3>',
+        unsafe_allow_html=True,
+    )
 
-    try:
+    previous_file = None
+    current_file = None
 
-        promoted_previous = fetch_feeder_data(
-            selected_league
+    if data_source_mode in [
+        "Automatic + Manual Supplement",
+        "Manual Only",
+    ]:
+
+        st.subheader("Manual Data Upload")
+
+        previous_file = st.file_uploader(
+            "Previous Season Results (CSV)",
+            type=["csv"],
+            key="previous_season_upload",
         )
 
-    except Exception as error:
-
-        st.warning(
-            f"Promotion feeder data could not be loaded: {error}"
+        current_file = st.file_uploader(
+            "Current Season Results (CSV)",
+            type=["csv"],
+            key="current_season_upload",
         )
 
-    if (
-        promoted_previous is not None
-        and not promoted_previous.empty
-    ):
+    # --------------------------------------------------
+    # AUTOMATIC DATA
+    # --------------------------------------------------
 
-        st.sidebar.success(
-            "Promotion bridge: feeder history loaded."
+    automatic_previous = pd.DataFrame()
+    automatic_current = pd.DataFrame()
+
+    feeder_previous = pd.DataFrame()
+
+    if data_source_mode != "Manual Only":
+
+        with st.spinner("Loading competition data..."):
+
+            automatic_previous, automatic_current = (
+                fetch_automatic_raw_data(selected_league)
+            )
+
+            feeder_previous = fetch_feeder_data(
+                selected_league
+            )
+
+    # --------------------------------------------------
+    # MANUAL DATA NORMALIZATION
+    # --------------------------------------------------
+
+    manual_previous = pd.DataFrame()
+    manual_current = pd.DataFrame()
+
+    if previous_file is not None:
+
+        manual_previous = normalize_csv(
+            previous_file,
+            selected_league,
+        )
+
+    if current_file is not None:
+
+        manual_current = normalize_csv(
+            current_file,
+            selected_league,
+        )
+
+    # --------------------------------------------------
+    # SELECT DATA SOURCE
+    # --------------------------------------------------
+
+    if data_source_mode == "Automatic":
+
+        previous_data = automatic_previous.copy()
+        current_data = automatic_current.copy()
+
+    elif data_source_mode == "Automatic + Manual Supplement":
+
+        previous_data = merge_uploaded(
+            automatic_previous,
+            manual_previous,
+        )
+
+        current_data = merge_uploaded(
+            automatic_current,
+            manual_current,
         )
 
     else:
 
-        st.sidebar.info(
-            "Promotion bridge: no feeder history assigned "
-            "to this competition."
-        )
+        previous_data = manual_previous.copy()
+        current_data = manual_current.copy()
 
-    # ----------------------------------------------
-    # RAW DATA VARIABLES
-    # ----------------------------------------------
-
-    previous_raw = None
-    current_raw = None
-    supplement_raw = None
-
-    # ----------------------------------------------
-    # DATA LOADING
-    # ----------------------------------------------
-
-    if data_mode == "Automatic":
-
-        with st.spinner("Loading league data..."):
-
-            previous_raw, current_raw = (
-                fetch_automatic_raw_data(
-                    selected_league
-                )
-            )
-
-    elif data_mode == "Automatic + Manual Supplement":
-
-        with st.spinner("Loading automatic league data..."):
-
-            previous_raw, current_raw = (
-                fetch_automatic_raw_data(
-                    selected_league
-                )
-            )
-
-        st.subheader(
-            "Upload Current Season Supplement"
-        )
-
-        supplement_file = st.file_uploader(
-            "Upload additional current-season CSV",
-            type=["csv"],
-            key=f"supplement_{selected_league}",
-        )
-
-        if supplement_file is not None:
-
-            supplement_raw = pd.read_csv(
-                supplement_file
-            )
-
-    elif data_mode == "Manual Only":
-
-        st.subheader("Upload League Data")
-
-        previous_file = st.file_uploader(
-            "Previous season results CSV",
-            type=["csv"],
-            key=f"previous_{selected_league}",
-        )
-
-        current_file = st.file_uploader(
-            "Current season results CSV",
-            type=["csv"],
-            key=f"current_{selected_league}",
-        )
-
-        if (
-            previous_file is not None
-            and current_file is not None
-        ):
-
-            previous_raw = pd.read_csv(
-                previous_file
-            )
-
-            current_raw = pd.read_csv(
-                current_file
-            )
-
-    # ----------------------------------------------
-    # DATA AVAILABILITY
-    # ----------------------------------------------
-
-    if previous_raw is None or current_raw is None:
-
-        st.info(
-            "Upload or load both previous-season and "
-            "current-season data to continue."
-        )
-
-        st.stop()
-
-    # ----------------------------------------------
-    # PHASE 1: RAW DATA INTELLIGENCE
-    # ----------------------------------------------
-
-    st.divider()
-
-    st.subheader(
-        "🧠 Phase 1 — Data Intelligence"
-    )
-
-    st.caption(
-        "Raw records are inspected before normalization. "
-        "This audit does not modify V1.9 calculations."
-    )
-
-    previous_audit = audit_raw_data(
-        previous_raw,
-        "Previous Season",
-    )
-
-    current_audit = audit_raw_data(
-        current_raw,
-        "Current Season",
-    )
-
-    show_audit_report(previous_audit)
-
-    show_audit_report(current_audit)
-
-    if supplement_raw is not None:
-
-        supplement_audit = audit_raw_data(
-            supplement_raw,
-            "Manual Supplement",
-        )
-
-        show_audit_report(supplement_audit)
-
-    # ----------------------------------------------
-    # DATA NORMALIZATION
-    # ----------------------------------------------
-
-    previous = normalize_csv(
-        previous_raw
-    )
-
-    current = normalize_csv(
-        current_raw
-    )
-
-    if supplement_raw is not None:
-
-        current = merge_uploaded(
-            current,
-            supplement_raw,
-        )
-
-    # ----------------------------------------------
+    # --------------------------------------------------
     # DATA VALIDATION
-    # ----------------------------------------------
-
-    if previous.empty or current.empty:
-
-        st.error(
-            "One of the datasets contains no usable matches."
-        )
-
-        st.stop()
+    # --------------------------------------------------
 
     required_columns = [
         "Date",
@@ -496,956 +298,908 @@ try:
         "FTAG",
     ]
 
-    missing_previous = [
-        col for col in required_columns
-        if col not in previous.columns
-    ]
+    for label, dataset in [
+        ("Previous Season", previous_data),
+        ("Current Season", current_data),
+    ]:
 
-    missing_current = [
-        col for col in required_columns
-        if col not in current.columns
-    ]
+        missing_columns = [
+            column
+            for column in required_columns
+            if column not in dataset.columns
+        ]
 
-    if missing_previous or missing_current:
+        if missing_columns:
 
-        st.error(
-            "Required columns are missing. "
-            "Check the uploaded CSV files."
-        )
+            raise ValueError(
+                f"{label} is missing required columns: "
+                f"{missing_columns}"
+            )
 
-        st.stop()
+    if previous_data.empty:
+        st.warning("Previous season data is empty.")
 
-    # ----------------------------------------------
+    if current_data.empty:
+        st.warning("Current season data is empty.")
+
+    # --------------------------------------------------
+    # RAW DATA INTELLIGENCE
+    # --------------------------------------------------
+
+    previous_audit = audit_raw_data(
+        previous_data,
+        "Previous Season",
+    )
+
+    current_audit = audit_raw_data(
+        current_data,
+        "Current Season",
+    )
+
+    st.subheader("Raw Data Inspection")
+
+    with st.expander("Previous Season Audit", expanded=True):
+
+        show_audit_report(previous_audit)
+
+    with st.expander("Current Season Audit", expanded=True):
+
+        show_audit_report(current_audit)
+
+    # --------------------------------------------------
     # DATA INTEGRITY
-    # ----------------------------------------------
-
-    st.divider()
+    # --------------------------------------------------
 
     st.subheader("📊 Data Integrity")
 
+    historical_matches = len(previous_data)
+    current_matches = len(current_data)
+
+    duplicate_previous = previous_data.duplicated(
+        subset=[
+            "Date",
+            "HomeTeam",
+            "AwayTeam",
+        ]
+    ).sum()
+
+    duplicate_current = current_data.duplicated(
+        subset=[
+            "Date",
+            "HomeTeam",
+            "AwayTeam",
+        ]
+    ).sum()
+
     col1, col2, col3 = st.columns(3)
 
-    with col1:
-
-        st.metric(
-            "Historical matches",
-            len(previous),
-        )
-
-    with col2:
-
-        st.metric(
-            "Current season matches",
-            len(current),
-        )
-
-    with col3:
-
-        combined = pd.concat(
-            [previous, current],
-            ignore_index=True,
-        )
-
-        duplicate_count = combined.duplicated(
-            subset=[
-                "Date",
-                "HomeTeam",
-                "AwayTeam",
-            ]
-        ).sum()
-
-        st.metric(
-            "Duplicate fixtures",
-            int(duplicate_count),
-        )
-
-    # ----------------------------------------------
-    # TEAM COVERAGE
-    # ----------------------------------------------
-
-    teams = sorted(
-        set(current["HomeTeam"].dropna())
-        | set(current["AwayTeam"].dropna())
+    col1.metric(
+        "Historical matches",
+        historical_matches,
     )
+
+    col2.metric(
+        "Current season matches",
+        current_matches,
+    )
+
+    col3.metric(
+        "Duplicate fixtures",
+        int(duplicate_previous + duplicate_current),
+    )
+
+    # --------------------------------------------------
+    # TEAM COVERAGE
+    # --------------------------------------------------
 
     st.subheader("🏟️ Team Coverage")
 
-    st.write(
-        f"**{len(teams)} teams detected** "
-        "in the current-season dataset."
-    )
+    if not current_data.empty:
 
-    # ----------------------------------------------
-    # PHASE 2: TEAM INTELLIGENCE
-    # ----------------------------------------------
+        home_teams = set(
+            current_data["HomeTeam"].dropna().unique()
+        )
+
+        away_teams = set(
+            current_data["AwayTeam"].dropna().unique()
+        )
+
+        detected_teams = sorted(
+            home_teams.union(away_teams)
+        )
+
+        st.metric(
+            "Teams detected",
+            len(detected_teams),
+        )
+
+        with st.expander("View detected teams"):
+
+            st.write(detected_teams)
+
+    else:
+
+        st.warning(
+            "Team coverage cannot be calculated "
+            "without current-season matches."
+        )
+
+    # --------------------------------------------------
+    # PROMOTION BRIDGE DATA
+    # --------------------------------------------------
+
+    st.subheader("🌉 Promotion Bridge")
+
+    if feeder_previous is not None and not feeder_previous.empty:
+
+        st.success(
+            f"Feeder history loaded: {len(feeder_previous)} matches."
+        )
+
+    else:
+
+        st.info(
+            "No feeder competition history loaded "
+            "for this competition."
+        )
+
+    # --------------------------------------------------
+    # PHASE 2 — TEAM INTELLIGENCE
+    # --------------------------------------------------
 
     st.divider()
 
-    st.subheader("🧠 Phase 2 — Team Intelligence")
-
-    st.caption(
-        "Each team is assessed independently before "
-        "the evidence is combined at fixture level. "
-        "V1.9 prediction mathematics remain unchanged."
+    st.markdown(
+        '<h3 class="section-title">🧠 Phase 2 — Team Intelligence</h3>',
+        unsafe_allow_html=True,
     )
+
+    team_reports = pd.DataFrame()
 
     try:
 
-        team_reports = assess_teams(
-            previous=previous,
-            current=current,
-            feeder=promoted_previous,
-        )
+        if not current_data.empty:
 
-        if team_reports.empty:
-
-            st.warning(
-                "Team Intelligence could not find "
-                "usable team records."
+            team_reports = assess_teams(
+                previous_data,
+                current_data,
+                feeder_previous,
             )
+
+            if team_reports is not None and not team_reports.empty:
+
+                st.success(
+                    "Team intelligence assessment completed."
+                )
+
+                st.dataframe(
+                    team_reports,
+                    use_container_width=True,
+                )
+
+            else:
+
+                st.warning(
+                    "Team intelligence returned no reports."
+                )
 
         else:
 
-            sufficient = team_reports[
-                team_reports["Evidence Status"]
-                == "INITIAL EVIDENCE REQUIREMENTS MET"
-            ]
-
-            limited = team_reports[
-                team_reports["Evidence Status"]
-                == "EVIDENCE LIMITATIONS"
-            ]
-
-            abstained = team_reports[
-                team_reports["Evidence Status"]
-                .str.startswith("ABSTAIN")
-            ]
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-
-                st.metric(
-                    "Evidence requirements met",
-                    len(sufficient),
-                )
-
-            with c2:
-
-                st.metric(
-                    "Evidence limitations",
-                    len(limited),
-                )
-
-            with c3:
-
-                st.metric(
-                    "Abstentions",
-                    len(abstained),
-                )
-
-            st.markdown(
-                "### Independent Team Assessments"
+            st.warning(
+                "Team intelligence requires current-season data."
             )
-
-            st.dataframe(
-                team_reports,
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            st.markdown(
-                "### Inspect Individual Team"
-            )
-
-            selected_team = st.selectbox(
-                "Choose a team to inspect",
-                team_reports["Team"].tolist(),
-                key="team_intelligence_selection",
-            )
-
-            selected_report = team_reports[
-                team_reports["Team"] == selected_team
-            ]
-
-            if not selected_report.empty:
-
-                report = selected_report.iloc[0]
-
-                st.markdown(
-                    f"#### {selected_team}"
-                )
-
-                c1, c2, c3 = st.columns(3)
-
-                with c1:
-
-                    st.metric(
-                        "Historical matches",
-                        int(report["Historical Matches"]),
-                    )
-
-                with c2:
-
-                    st.metric(
-                        "Current matches",
-                        int(report["Current Matches"]),
-                    )
-
-                with c3:
-
-                    st.metric(
-                        "Feeder matches",
-                        int(report["Feeder Matches"]),
-                    )
-
-                st.markdown(
-                    "**Home evidence — last five home matches**"
-                )
-
-                st.write(
-                    f'Coverage: {report["Recent Home Matches"]}'
-                )
-
-                st.write(
-                    f'W-D-L: {report["Home W-D-L"]}'
-                )
-
-                st.write(
-                    f'Goals scored: {report["Home Goals For"]}'
-                )
-
-                st.write(
-                    f'Goals conceded: {report["Home Goals Against"]}'
-                )
-
-                st.write(
-                    f'Average scored: {report["Home Average For"]}'
-                )
-
-                st.write(
-                    f'Average conceded: {report["Home Average Against"]}'
-                )
-
-                st.write(
-                    f'Recent scores: {report["Home Recent Scores"]}'
-                )
-
-                st.markdown(
-                    "**Away evidence — last five away matches**"
-                )
-
-                st.write(
-                    f'Coverage: {report["Recent Away Matches"]}'
-                )
-
-                st.write(
-                    f'W-D-L: {report["Away W-D-L"]}'
-                )
-
-                st.write(
-                    f'Goals scored: {report["Away Goals For"]}'
-                )
-
-                st.write(
-                    f'Goals conceded: {report["Away Goals Against"]}'
-                )
-
-                st.write(
-                    f'Average scored: {report["Away Average For"]}'
-                )
-
-                st.write(
-                    f'Average conceded: {report["Away Average Against"]}'
-                )
-
-                st.write(
-                    f'Recent scores: {report["Away Recent Scores"]}'
-                )
-
-                st.markdown("**Evidence conclusion**")
-
-                st.write(
-                    report["Evidence Status"]
-                )
-
-                st.write(
-                    "Limitations: "
-                    + report["Limitations"]
-                )
 
     except Exception as error:
 
         st.error(
-            "Team Intelligence assessment failed."
+            "Team Intelligence could not complete its assessment."
         )
 
         st.exception(error)
+
+        team_reports = pd.DataFrame()
 
     # --------------------------------------------------
     # PHASE 3 — FIXTURE INTELLIGENCE
     # --------------------------------------------------
 
     st.divider()
-    st.header("⚽ Phase 3 — Fixture Intelligence")
 
-    st.caption(
-        "Combined Intelligence: calculate probabilities, "
-        "inspect evidence, and abstain when evidence is insufficient."
+    st.markdown(
+        '<h3 class="section-title">🧠 Phase 3 — Fixture Intelligence</h3>',
+        unsafe_allow_html=True,
     )
 
-    fixture_teams = sorted(
-        team_reports["Team"].dropna().astype(str).unique().tolist()
-    )
+    if (
+        team_reports.empty
+        or "Team" not in team_reports.columns
+    ):
 
-    if len(fixture_teams) < 2:
-        st.warning("At least two teams are required for fixture analysis.")
+        st.warning(
+            "Fixture analysis requires valid Team Intelligence reports."
+        )
+
+    elif previous_data.empty or current_data.empty:
+
+        st.warning(
+            "Fixture analysis requires previous-season "
+            "and current-season match data."
+        )
 
     else:
-        home_col, away_col = st.columns(2)
 
-        with home_col:
-            home_team = st.selectbox(
-                "🏠 Home Team",
-                fixture_teams,
-                key="phase3_home_team",
-            )
-
-        away_options = [
-            team for team in fixture_teams
-            if team != home_team
-        ]
-
-        with away_col:
-            away_team = st.selectbox(
-                "✈️ Away Team",
-                away_options,
-                key="phase3_away_team",
-            )
-
-        analyse_fixture = st.button(
-            "🧠 Analyse Fixture",
-            key="phase3_analyse_fixture",
-            type="primary",
-            use_container_width=True,
+        fixture_teams = sorted(
+            team_reports["Team"]
+            .dropna()
+            .astype(str)
+            .unique()
+            .tolist()
         )
 
-        if analyse_fixture:
+        if len(fixture_teams) < 2:
 
-            try:
-                home_report = team_reports[
-                    team_reports["Team"] == home_team
-                ].iloc[0]
-
-                away_report = team_reports[
-                    team_reports["Team"] == away_team
-                ].iloc[0]
-
-                fixture_engine = TsukuyomiV19(
-                    previous=previous,
-                    current=current,
-                    promoted_previous=promoted_previous,
-                )
-
-                
-                prediction = fixture_engine.predict(
-                    home_team,
-                    away_team,
-                )
-
-                confidence_result = assess_fixture_confidence(
-                    home_report=home_report,
-                    away_report=away_report,
-                    prediction=prediction,
-                )
-
-                st.subheader(
-                    f"{home_team} vs {away_team}"
-                )
-
-                # ------------------------------------------
-                # TEAM EVIDENCE COMPARISON
-                # ------------------------------------------
-
-                st.markdown("### Team Evidence Comparison")
-
-                evidence_col1, evidence_col2 = st.columns(2)
-
-                with evidence_col1:
-                    st.markdown(f"**🏠 {home_team}**")
-                    st.write(
-                        "Evidence:",
-                        home_report.get("Evidence Status", "Unknown"),
-                    )
-                    st.write(
-                        "Home form:",
-                        home_report.get("Home Form Status", "Unknown"),
-                    )
-                    st.write(
-                        "Limitations:",
-                        home_report.get("Limitations", "Unknown"),
-                    )
-
-                with evidence_col2:
-                    st.markdown(f"**✈️ {away_team}**")
-                    st.write(
-                        "Evidence:",
-                        away_report.get("Evidence Status", "Unknown"),
-                    )
-                    st.write(
-                        "Away form:",
-                        away_report.get("Away Form Status", "Unknown"),
-                    )
-                    st.write(
-                        "Limitations:",
-                        away_report.get("Limitations", "Unknown"),
-                    )
-
-                # ------------------------------------------
-                # V1.9 PROBABILITY OUTPUT
-                # ------------------------------------------
-
-                st.markdown("### V1.9 Prediction Probabilities")
-
-                probability_col1, probability_col2 = st.columns(2)
-
-                with probability_col1:
-                    st.metric(
-                        f"{home_team} Win",
-                        f"{prediction['home_win'] * 100:.1f}%",
-                    )
-                    st.metric(
-                        "Draw",
-                        f"{prediction['draw'] * 100:.1f}%",
-                    )
-                    st.metric(
-                        f"{away_team} Win",
-                        f"{prediction['away_win'] * 100:.1f}%",
-                    )
-
-                with probability_col2:
-                    st.metric(
-                        f"{home_team} Expected Goals",
-                        prediction["home_xg"],
-                    )
-                    st.metric(
-                        f"{away_team} Expected Goals",
-                        prediction["away_xg"],
-                    )
-                    st.metric(
-                        "Most Likely Outcome",
-                        prediction["most_likely"],
-                    )
-
-                market_col1, market_col2, market_col3 = st.columns(3)
-
-                with market_col1:
-                    st.metric(
-                        "Over 2.5 Goals",
-                        f"{prediction['over_2_5'] * 100:.1f}%",
-                    )
-
-                with market_col2:
-                    st.metric(
-                        "Under 3.5 Goals",
-                        f"{prediction['under_3_5'] * 100:.1f}%",
-                    )
-
-                with market_col3:
-                    st.metric(
-                        "BTTS — Yes",
-                        f"{prediction['btts_yes'] * 100:.1f}%",
-                    )
-
-                # ------------------------------------------
-                # INITIAL INTELLIGENCE FILTER
-                # ------------------------------------------
-
-                def evidence_is_sufficient(report):
-
-                    status = str(
-                        report.get("Evidence Status", "")
-                    ).upper()
-
-                    limitations = str(
-                        report.get("Limitations", "")
-                    ).strip().lower()
-
-                    no_limitations = limitations in (
-                        "",
-                        "none",
-                        "none detected",
-                        "nan",
-                    )
-
-                    return (
-                        "MET" in status
-                        and no_limitations
-                    )
-
-                home_ready = evidence_is_sufficient(home_report)
-                away_ready = evidence_is_sufficient(away_report)
-
-                st.markdown("### Intelligence Assessment")
-
-                # ------------------------------------------
-                # PHASE 4 — CONFIDENCE ENGINE
-                # ------------------------------------------
-
-                st.markdown("### 🌙 Phase 4 — Confidence Engine")
-
-                # ------------------------------------------
-                # PHASE 4.1 — STATISTICAL STRENGTH
-                # ------------------------------------------
-
-                statistical = confidence_result["Statistical Strength"]
-
-                st.markdown("#### 📊 Statistical Strength")
-
-                if statistical.get("Status") == "DESCRIPTIVE — NOT CALIBRATED":
-
-                    st.write(
-                        "Leading outcome:",
-                        statistical["Leading Outcome"],
-                    )
-
-                    st.metric(
-                        "Leading probability",
-                        f'{statistical["Leading Probability"]:.2f}%',
-                    )
-
-                    st.metric(
-                        "Second probability",
-                        f'{statistical["Second Probability"]:.2f}%',
-                    )
-
-                    st.metric(
-                        "Probability gap",
-                        f'{statistical["Probability Gap"]:.2f} percentage points',
-                    )
-
-                    st.caption(
-                        "Descriptive probability analysis only. "
-                        "Historical calibration is still required."
-                    )
-
-                else:
-                    st.warning(
-                        "Statistical strength is unavailable."
-                    )
-
-                st.write(
-                    "Evidence Gate:",
-                    confidence_result["Evidence Gate"],
-                )
-
-                st.write(
-                    "Matchup Assessment:",
-                    confidence_result["Matchup Assessment"],
-                )
-
-                st.write(
-                    "Probability Profile:",
-                    confidence_result["Probability Profile"],
-                )
-
-                st.write(
-                    "Decision:",
-                    confidence_result["Decision"],
-                )
-
-                if confidence_result["Reasons"]:
-                    st.warning("Assessment limitations")
-
-                    for reason in confidence_result["Reasons"]:
-                        st.write(f"• {reason}")
-
-                if confidence_result["Diagnostics"]:
-                    with st.expander("Confidence Diagnostics"):
-                        st.json(confidence_result["Diagnostics"])
-
-                if home_ready and away_ready:
-
-                    st.success(
-                        "INITIAL EVIDENCE REQUIREMENTS MET"
-                    )
-
-                    st.write(
-                        "Both teams meet the current initial "
-                        "evidence requirements. The fixture can "
-                        "proceed to further confidence assessment."
-                    )
-
-                else:
-
-                    st.warning(
-                        "ABSTAIN — INSUFFICIENT EVIDENCE"
-                    )
-
-                    if not home_ready:
-                        st.write(
-                            f"• {home_team}: evidence requirements "
-                            "not fully met."
-                        )
-
-                    if not away_ready:
-                        st.write(
-                            f"• {away_team}: evidence requirements "
-                            "not fully met."
-                        )
-
-                st.caption(
-                    "Important: V1.9 probabilities are model outputs, "
-                    "not confidence ratings or guarantees."
-                )
-
-            except Exception as error:
-
-                st.error("Fixture analysis encountered an error.")
-                st.exception(error)
-
-    # ----------------------------------------------
-    # PROMOTION BRIDGE DIAGNOSTICS
-    # ----------------------------------------------
-
-    st.divider()
-
-    st.subheader(
-        "🌉 Promotion Bridge Diagnostics"
-    )
-
-    try:
-
-        diagnostic_engine = TsukuyomiV19(
-            previous=previous,
-            current=current,
-            promoted_previous=promoted_previous,
-        )
-
-        promotion_report = (
-            diagnostic_engine.get_promotion_diagnostics()
-        )
-
-        if promotion_report.empty:
-
-            st.info(
-                "No promoted teams require feeder diagnostics "
-                "for this competition."
+            st.warning(
+                "At least two teams are required for fixture analysis."
             )
 
         else:
 
-            st.dataframe(
-                promotion_report,
+            st.subheader("Select Fixture")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+
+                home_team = st.selectbox(
+                    "Home Team",
+                    fixture_teams,
+                    key="home_team_selection",
+                )
+
+            available_away_teams = [
+                team
+                for team in fixture_teams
+                if team != home_team
+            ]
+
+            with col2:
+
+                away_team = st.selectbox(
+                    "Away Team",
+                    available_away_teams,
+                    key="away_team_selection",
+                )
+
+            analyse_button = st.button(
+                "🔍 Analyse Fixture",
+                type="primary",
                 use_container_width=True,
-                hide_index=True,
             )
 
-            status = (
-                promotion_report["Status"]
-                .astype("string")
-                .str.strip()
-            )
+            if analyse_button:
 
-            successful = status.eq(
-                "Successfully seeded"
-            ).sum()
+                # --------------------------------------
+                # TEAM REPORT RETRIEVAL
+                # --------------------------------------
 
-            established = status.eq(
-                "Already in destination league"
-            ).sum()
+                home_matches = team_reports[
+                    team_reports["Team"] == home_team
+                ]
 
-            needs_attention = ~status.isin([
-                "Successfully seeded",
-                "Already in destination league",
-            ])
+                away_matches = team_reports[
+                    team_reports["Team"] == away_team
+                ]
 
-            attention_count = int(
-                needs_attention.sum()
-            )
+                if home_matches.empty or away_matches.empty:
 
-            c1, c2, c3 = st.columns(3)
+                    st.error(
+                        "Team evidence reports could not be retrieved."
+                    )
 
-            with c1:
+                else:
 
-                st.metric(
-                    "Successfully seeded",
-                    int(successful),
-                )
+                    home_report = home_matches.iloc[0].to_dict()
+                    away_report = away_matches.iloc[0].to_dict()
 
-            with c2:
+                    # ----------------------------------
+                    # V1.9 PREDICTION ENGINE
+                    # ----------------------------------
 
-                st.metric(
-                    "Already in league",
-                    int(established),
-                )
+                    fixture_engine = TsukuyomiV19(
+                        previous=previous_data,
+                        current=current_data,
+                        promoted_previous=feeder_previous,
+                    )
 
-            with c3:
+                    prediction = fixture_engine.predict(
+                        home_team,
+                        away_team,
+                    )
 
-                st.metric(
-                    "Requiring attention",
-                    attention_count,
-                )
+                    # ----------------------------------
+                    # FIXTURE REPORT
+                    # ----------------------------------
 
-            if attention_count == 0:
+                    st.divider()
 
-                st.success(
-                    "All teams passed promotion bridge classification."
-                )
+                    st.subheader(
+                        f"{home_team} vs {away_team}"
+                    )
 
-            else:
+                    # ----------------------------------
+                    # TEAM EVIDENCE COMPARISON
+                    # ----------------------------------
 
-                st.warning(
-                    f"{attention_count} team(s) require investigation."
-                )
+                    st.markdown(
+                        "### 🧠 Team Evidence Comparison"
+                    )
 
-                st.dataframe(
-                    promotion_report.loc[
-                        needs_attention
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                    comparison_col1, comparison_col2 = (
+                        st.columns(2)
+                    )
 
-    except Exception as error:
+                    with comparison_col1:
 
-        st.error(
-            "Promotion diagnostics could not be generated."
+                        st.markdown(f"**{home_team}**")
+
+                        for key, value in home_report.items():
+
+                            if key != "Team":
+                                st.write(f"{key}: {value}")
+
+                    with comparison_col2:
+
+                        st.markdown(f"**{away_team}**")
+
+                        for key, value in away_report.items():
+
+                            if key != "Team":
+                                st.write(f"{key}: {value}")
+
+                    # ----------------------------------
+                    # V1.9 PREDICTION PROBABILITIES
+                    # ----------------------------------
+
+                    st.divider()
+
+                    st.markdown(
+                        "### 📊 V1.9 Prediction Probabilities"
+                    )
+
+                    if isinstance(prediction, dict):
+
+                        prediction_col1, prediction_col2, prediction_col3 = (
+                            st.columns(3)
+                        )
+
+                        prediction_col1.metric(
+                            "Home Win",
+                            f"{prediction.get('home_win', 0) * 100:.1f}%",
+                        )
+
+                        prediction_col2.metric(
+                            "Draw",
+                            f"{prediction.get('draw', 0) * 100:.1f}%",
+                        )
+
+                        prediction_col3.metric(
+                            "Away Win",
+                            f"{prediction.get('away_win', 0) * 100:.1f}%",
+                        )
+
+                        st.write(
+                            "**Over 2.5 Goals:**",
+                            f"{prediction.get('over_2_5', 0) * 100:.1f}%",
+                        )
+
+                        st.write(
+                            "**Under 3.5 Goals:**",
+                            f"{prediction.get('under_3_5', 0) * 100:.1f}%",
+                        )
+
+                        st.write(
+                            "**Both Teams to Score:**",
+                            f"{prediction.get('btts', 0) * 100:.1f}%",
+                        )
+
+                    else:
+
+                        st.error(
+                            "The V1.9 engine returned an unexpected "
+                            "prediction format."
+                        )
+
+                    # ----------------------------------
+                    # PHASE 4 — CONFIDENCE ENGINE
+                    # ----------------------------------
+
+                    st.divider()
+
+                    st.markdown(
+                        "### 🧠 Phase 4 — Confidence Engine"
+                    )
+
+                    if isinstance(prediction, dict):
+
+                        confidence_result = assess_fixture_confidence(
+                            home_report=home_report,
+                            away_report=away_report,
+                            prediction=prediction,
+                        )
+
+                        # ----------------------------------
+                        # INTELLIGENCE ASSESSMENT
+                        # ----------------------------------
+
+                        st.markdown(
+                            "#### Intelligence Assessment"
+                        )
+
+                        st.write(
+                            "**Evidence Gate:**",
+                            confidence_result.get(
+                                "Evidence Gate",
+                                "NOT ASSESSED",
+                            ),
+                        )
+
+                        st.write(
+                            "**Matchup Assessment:**",
+                            confidence_result.get(
+                                "Matchup Assessment",
+                                "NOT ASSESSED",
+                            ),
+                        )
+
+                        st.write(
+                            "**Probability Profile:**",
+                            confidence_result.get(
+                                "Probability Profile",
+                                "NOT ASSESSED",
+                            ),
+                        )
+
+                        decision = confidence_result.get(
+                            "Decision",
+                            "ABSTAIN",
+                        )
+
+                        st.write("**Decision:**", decision)
+
+                        # ----------------------------------
+                        # CONFIDENCE REASONS
+                        # ----------------------------------
+
+                        reasons = confidence_result.get(
+                            "Reasons",
+                            [],
+                        )
+
+                        if reasons:
+
+                            st.markdown("#### Assessment Reasons")
+
+                            for reason in reasons:
+
+                                st.warning(str(reason))
+
+                        # ----------------------------------
+                        # CONFIDENCE DIAGNOSTICS
+                        # ----------------------------------
+
+                        diagnostics = confidence_result.get(
+                            "Diagnostics",
+                            {},
+                        )
+
+                        with st.expander(
+                            "Confidence Diagnostics"
+                        ):
+
+                            st.json(diagnostics)
+
+                        # ----------------------------------
+                        # PHASE 4.1 — STATISTICAL STRENGTH
+                        # ----------------------------------
+
+                        st.divider()
+
+                        st.markdown(
+                            "### 📊 Phase 4.1 — Statistical Strength"
+                        )
+
+                        statistical = confidence_result.get(
+                            "Statistical Strength",
+                            {},
+                        )
+
+                        if statistical:
+
+                            st.markdown(
+                                "#### 📊 Statistical Strength"
+                            )
+
+                            st.write(
+                                "**Leading Outcome:**",
+                                statistical.get(
+                                    "Leading Outcome",
+                                    "Unavailable",
+                                ),
+                            )
+
+                            strength_col1, strength_col2, strength_col3 = (
+                                st.columns(3)
+                            )
+
+                            strength_col1.metric(
+                                "Leading Probability",
+                                f"{statistical.get('Leading Probability', 0) * 100:.2f}%",
+                            )
+
+                            strength_col2.metric(
+                                "Second Probability",
+                                f"{statistical.get('Second Probability', 0) * 100:.2f}%",
+                            )
+
+                            strength_col3.metric(
+                                "Probability Gap",
+                                f"{statistical.get('Probability Gap', 0) * 100:.2f}%",
+                            )
+
+                            st.caption(
+                                "Descriptive probability analysis only. "
+                                "Historical calibration is still required."
+                            )
+
+                        else:
+
+                            st.warning(
+                                "Statistical strength is unavailable."
+                            )
+
+                    else:
+
+                        st.warning(
+                            "Confidence assessment requires valid "
+                            "V1.9 prediction probabilities."
+                        )
+
+    # --------------------------------------------------
+    # PROMOTION BRIDGE DIAGNOSTICS
+    # --------------------------------------------------
+
+    st.divider()
+
+    st.markdown(
+        "### 🌉 Promotion Bridge Diagnostics"
+    )
+
+    if feeder_previous is not None and not feeder_previous.empty:
+
+        st.success(
+            "Feeder competition history is available."
         )
 
-        st.exception(error)
+        bridge_col1, bridge_col2 = st.columns(2)
 
-    # ----------------------------------------------
-    # BACKTESTING LABORATORY
-    # ----------------------------------------------
+        bridge_col1.metric(
+            "Feeder matches",
+            len(feeder_previous),
+        )
 
-    
-    # ----------------------------------------------
+        feeder_teams = set(
+            feeder_previous["HomeTeam"].dropna().unique()
+        ).union(
+            set(
+                feeder_previous["AwayTeam"].dropna().unique()
+            )
+        )
+
+        bridge_col2.metric(
+            "Feeder teams",
+            len(feeder_teams),
+        )
+
+        with st.expander("View feeder competition teams"):
+
+            st.write(sorted(feeder_teams))
+
+    else:
+
+        st.info(
+            "Promotion bridge diagnostics are unavailable "
+            "because no feeder history was loaded."
+        )
+
+    # --------------------------------------------------
     # BACKTESTING LABORATORY
-    # ----------------------------------------------
+    # --------------------------------------------------
 
     st.divider()
 
     st.subheader("🧪 Backtesting Laboratory")
 
     st.write(
-        "Test Tsukuyomi against completed historical "
-        "matches using chronological predictions."
-    )
-
-    st.caption(
-        "Each matchday is tested using only results "
-        "available before that matchday."
+        "Evaluate historical predictions using chronological "
+        "match data. Backtesting does not modify V1.9 mathematics."
     )
 
     if st.button(
-        "🧪 RUN HISTORICAL BACKTEST",
+        "Run Historical Backtest",
+        type="primary",
         use_container_width=True,
     ):
 
-        try:
-
-            with st.spinner(
-                "Running historical simulations..."
-            ):
-
-                backtest_results = run_backtest(
-                    previous,
-                    current,
-                    promoted_previous=promoted_previous,
-                )
-
-                metrics = evaluate_backtest(
-                    backtest_results
-                )
-
-                diagnostics = generate_diagnostics(
-                    backtest_results
-                )
-
-            st.success(
-                "Historical backtest and diagnostics completed."
-            )
-
-            st.markdown(
-                "### Backtest Performance"
-            )
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-
-                st.metric(
-                    "Matches Tested",
-                    metrics["Matches tested"],
-                )
-
-            with c2:
-
-                st.metric(
-                    "1X2 Accuracy",
-                    f'{metrics["1X2 accuracy"]:.2f}%',
-                )
-
-            with c3:
-
-                st.metric(
-                    "1X2 Brier Score",
-                    metrics["1X2 Brier score"],
-                )
-
-            st.markdown(
-                "### Market Performance"
-            )
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-
-                st.metric(
-                    "Over 2.5 Brier",
-                    metrics["Over 2.5 Brier score"],
-                )
-
-            with c2:
-
-                st.metric(
-                    "Under 3.5 Brier",
-                    metrics["Under 3.5 Brier score"],
-                )
-
-            with c3:
-
-                st.metric(
-                    "BTTS Brier",
-                    metrics["BTTS Brier score"],
-                )
-
-            st.caption(
-                "For Brier scores, lower is better. "
-                "Zero represents perfect predictions."
-            )
-
-            st.divider()
-
-            st.markdown(
-                "## 🔬 Prediction Diagnostics"
-            )
-
-            st.markdown(
-                "### 1. Home / Draw / Away Performance"
-            )
-
-            st.dataframe(
-                diagnostics["outcomes"],
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            st.markdown(
-                "### 2. Confidence-Level Performance"
-            )
-
-            st.caption(
-                "Shows whether stronger probability estimates "
-                "are translating into more correct predictions."
-            )
-
-            st.dataframe(
-                diagnostics["confidence"],
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            st.markdown(
-                "### 3. Team Prediction Performance"
-            )
-
-            st.dataframe(
-                diagnostics["team_performance"],
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            st.markdown(
-                "### 4. Incorrect Predictions"
-            )
-
-            incorrect = diagnostics[
-                "incorrect_predictions"
-            ]
-
-            st.metric(
-                "Incorrect predictions",
-                len(incorrect),
-            )
-
-            with st.expander(
-                "View Incorrect Predictions"
-            ):
-
-                if incorrect.empty:
-
-                    st.success(
-                        "No incorrect predictions."
-                    )
-
-                else:
-
-                    st.dataframe(
-                        incorrect,
-                        use_container_width=True,
-                        hide_index=True,
-                    )
-
-            st.markdown(
-                "### 5. Skipped Fixtures"
-            )
-
-            skipped = diagnostics[
-                "skipped_fixtures"
-            ]
-
-            st.metric(
-                "Skipped fixtures",
-                len(skipped),
-            )
-
-            with st.expander(
-                "View Skipped Fixtures and Reasons"
-            ):
-
-                if skipped.empty:
-
-                    st.success(
-                        "No fixtures were skipped."
-                    )
-
-                else:
-
-                    st.dataframe(
-                        skipped,
-                        use_container_width=True,
-                        hide_index=True,
-                    )
-
-            with st.expander(
-                "View All Historical Backtest Predictions"
-            ):
-
-                st.dataframe(
-                    backtest_results,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-        except Exception as error:
+        if previous_data.empty or current_data.empty:
 
             st.error(
-                "The historical backtest encountered an error."
+                "Backtesting requires previous-season "
+                "and current-season data."
             )
 
-            st.exception(error)
+        else:
+
+            try:
+
+                with st.spinner(
+                    "Running chronological backtest..."
+                ):
+
+                    backtest_results = run_backtest(
+                        previous_data,
+                        current_data,
+                        promoted_previous=feeder_previous,
+                    )
+
+                    backtest_metrics = evaluate_backtest(
+                        backtest_results
+                    )
+
+                    diagnostics = generate_diagnostics(
+                        backtest_results
+                    )
+
+                    calibration = calculate_calibration(
+                        backtest_results
+                    )
+
+                # --------------------------------------
+                # BACKTEST PERFORMANCE
+                # --------------------------------------
+
+                st.success(
+                    "Historical backtest completed."
+                )
+
+                st.markdown(
+                    "#### 📊 Backtest Performance"
+                )
+
+                if isinstance(backtest_metrics, dict):
+
+                    metric_columns = st.columns(
+                        min(len(backtest_metrics), 4)
+                    )
+
+                    for index, (name, value) in enumerate(
+                        backtest_metrics.items()
+                    ):
+
+                        with metric_columns[
+                            index % len(metric_columns)
+                        ]:
+
+                            st.metric(
+                                str(name),
+                                str(value),
+                            )
+
+                else:
+
+                    st.write(backtest_metrics)
+
+                # --------------------------------------
+                # BACKTEST RESULTS
+                # --------------------------------------
+
+                if isinstance(backtest_results, pd.DataFrame):
+
+                    st.metric(
+                        "Matches evaluated",
+                        len(backtest_results),
+                    )
+
+                    with st.expander(
+                        "View individual backtest results"
+                    ):
+
+                        st.dataframe(
+                            backtest_results,
+                            use_container_width=True,
+                        )
+
+                # --------------------------------------
+                # PREDICTION DIAGNOSTICS
+                # --------------------------------------
+
+                st.markdown(
+                    "#### 🔬 Prediction Diagnostics"
+                )
+
+                if isinstance(diagnostics, dict):
+
+                    diagnostic_sections = [
+                        ("outcomes", "Outcome Analysis"),
+                        ("confidence_bands", "Confidence Bands"),
+                        ("team_performance", "Team Performance"),
+                        ("incorrect_predictions", "Incorrect Predictions"),
+                        ("skipped_fixtures", "Skipped Fixtures"),
+                    ]
+
+                    for key, title in diagnostic_sections:
+
+                        section_data = diagnostics.get(
+                            key,
+                            None,
+                        )
+
+                        if section_data is not None:
+
+                            with st.expander(title):
+
+                                if isinstance(
+                                    section_data,
+                                    pd.DataFrame,
+                                ):
+
+                                    if not section_data.empty:
+
+                                        st.dataframe(
+                                            section_data,
+                                            use_container_width=True,
+                                        )
+
+                                    else:
+
+                                        st.info(
+                                            "No records available."
+                                        )
+
+                                else:
+
+                                    st.write(section_data)
+
+                else:
+
+                    st.write(diagnostics)
+
+                # --------------------------------------
+                # PHASE 4.2 — PROBABILITY CALIBRATION
+                # --------------------------------------
+
+                st.divider()
+
+                st.markdown(
+                    "### 📈 Phase 4.2 — Probability Calibration"
+                )
+
+                st.caption(
+                    "Calibration evaluates how closely predicted "
+                    "probabilities correspond to observed outcomes. "
+                    "It does not change prediction probabilities."
+                )
+
+                calibration_summary = calibration.get(
+                    "summary",
+                    {},
+                )
+
+                calibration_col1, calibration_col2, calibration_col3 = (
+                    st.columns(3)
+                )
+
+                calibration_col1.metric(
+                    "Matches evaluated",
+                    str(
+                        calibration_summary.get(
+                            "Matches evaluated",
+                            0,
+                        )
+                    ),
+                )
+
+                calibration_col2.metric(
+                    "1X2 accuracy",
+                    str(
+                        calibration_summary.get(
+                            "1X2 accuracy",
+                            "Unavailable",
+                        )
+                    ),
+                )
+
+                calibration_col3.metric(
+                    "1X2 Brier score",
+                    str(
+                        calibration_summary.get(
+                            "1X2 Brier score",
+                            "Unavailable",
+                        )
+                    ),
+                )
+
+                # --------------------------------------
+                # RELIABILITY TABLE
+                # --------------------------------------
+
+                st.markdown(
+                    "#### Reliability Analysis"
+                )
+
+                reliability = calibration.get(
+                    "reliability",
+                    pd.DataFrame(),
+                )
+
+                if (
+                    isinstance(reliability, pd.DataFrame)
+                    and not reliability.empty
+                ):
+
+                    st.dataframe(
+                        reliability,
+                        use_container_width=True,
+                    )
+
+                else:
+
+                    st.info(
+                        "There are not enough calibration "
+                        "records to display reliability results."
+                    )
+
+                # --------------------------------------
+                # COMPLETE PROBABILITY BANDS
+                # --------------------------------------
+
+                with st.expander(
+                    "View All Probability Bands"
+                ):
+
+                    bands = calibration.get(
+                        "bands",
+                        pd.DataFrame(),
+                    )
+
+                    if (
+                        isinstance(bands, pd.DataFrame)
+                        and not bands.empty
+                    ):
+
+                        st.dataframe(
+                            bands,
+                            use_container_width=True,
+                        )
+
+                    else:
+
+                        st.info(
+                            "No probability-band records available."
+                        )
+
+                st.info(
+                    "Calibration is currently descriptive and "
+                    "covers 1X2 outcomes. No model weights or "
+                    "confidence thresholds have been updated."
+                )
+
+            except Exception as error:
+
+                st.error(
+                    "Backtesting or calibration encountered an error."
+                )
+
+                st.exception(error)
 
 
 # --------------------------------------------------
@@ -1472,3 +1226,4 @@ st.caption(
     "V1.9 Prediction Engine | "
     "The Art of Football Foresight"
 )
+
