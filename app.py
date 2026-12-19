@@ -782,6 +782,245 @@ try:
 
         st.exception(error)
 
+    # --------------------------------------------------
+    # PHASE 3 — FIXTURE INTELLIGENCE
+    # --------------------------------------------------
+
+    st.divider()
+    st.header("⚽ Phase 3 — Fixture Intelligence")
+
+    st.caption(
+        "Combined Intelligence: calculate probabilities, "
+        "inspect evidence, and abstain when evidence is insufficient."
+    )
+
+    fixture_teams = sorted(
+        team_reports["Team"].dropna().astype(str).unique().tolist()
+    )
+
+    if len(fixture_teams) < 2:
+        st.warning("At least two teams are required for fixture analysis.")
+
+    else:
+        home_col, away_col = st.columns(2)
+
+        with home_col:
+            home_team = st.selectbox(
+                "🏠 Home Team",
+                fixture_teams,
+                key="phase3_home_team",
+            )
+
+        away_options = [
+            team for team in fixture_teams
+            if team != home_team
+        ]
+
+        with away_col:
+            away_team = st.selectbox(
+                "✈️ Away Team",
+                away_options,
+                key="phase3_away_team",
+            )
+
+        analyse_fixture = st.button(
+            "🧠 Analyse Fixture",
+            key="phase3_analyse_fixture",
+            type="primary",
+            use_container_width=True,
+        )
+
+        if analyse_fixture:
+
+            try:
+                home_report = team_reports[
+                    team_reports["Team"] == home_team
+                ].iloc[0]
+
+                away_report = team_reports[
+                    team_reports["Team"] == away_team
+                ].iloc[0]
+
+                fixture_engine = TsukuyomiV19(
+                    previous=previous,
+                    current=current,
+                    promoted_previous=promoted_previous,
+                )
+
+                prediction = fixture_engine.predict(
+                    home_team,
+                    away_team,
+                )
+
+                st.subheader(
+                    f"{home_team} vs {away_team}"
+                )
+
+                # ------------------------------------------
+                # TEAM EVIDENCE COMPARISON
+                # ------------------------------------------
+
+                st.markdown("### Team Evidence Comparison")
+
+                evidence_col1, evidence_col2 = st.columns(2)
+
+                with evidence_col1:
+                    st.markdown(f"**🏠 {home_team}**")
+                    st.write(
+                        "Evidence:",
+                        home_report.get("Evidence Status", "Unknown"),
+                    )
+                    st.write(
+                        "Home form:",
+                        home_report.get("Home Form Status", "Unknown"),
+                    )
+                    st.write(
+                        "Limitations:",
+                        home_report.get("Limitations", "Unknown"),
+                    )
+
+                with evidence_col2:
+                    st.markdown(f"**✈️ {away_team}**")
+                    st.write(
+                        "Evidence:",
+                        away_report.get("Evidence Status", "Unknown"),
+                    )
+                    st.write(
+                        "Away form:",
+                        away_report.get("Away Form Status", "Unknown"),
+                    )
+                    st.write(
+                        "Limitations:",
+                        away_report.get("Limitations", "Unknown"),
+                    )
+
+                # ------------------------------------------
+                # V1.9 PROBABILITY OUTPUT
+                # ------------------------------------------
+
+                st.markdown("### V1.9 Prediction Probabilities")
+
+                probability_col1, probability_col2 = st.columns(2)
+
+                with probability_col1:
+                    st.metric(
+                        f"{home_team} Win",
+                        f"{prediction['home_win'] * 100:.1f}%",
+                    )
+                    st.metric(
+                        "Draw",
+                        f"{prediction['draw'] * 100:.1f}%",
+                    )
+                    st.metric(
+                        f"{away_team} Win",
+                        f"{prediction['away_win'] * 100:.1f}%",
+                    )
+
+                with probability_col2:
+                    st.metric(
+                        f"{home_team} Expected Goals",
+                        prediction["home_xg"],
+                    )
+                    st.metric(
+                        f"{away_team} Expected Goals",
+                        prediction["away_xg"],
+                    )
+                    st.metric(
+                        "Most Likely Outcome",
+                        prediction["most_likely"],
+                    )
+
+                market_col1, market_col2, market_col3 = st.columns(3)
+
+                with market_col1:
+                    st.metric(
+                        "Over 2.5 Goals",
+                        f"{prediction['over_2_5'] * 100:.1f}%",
+                    )
+
+                with market_col2:
+                    st.metric(
+                        "Under 3.5 Goals",
+                        f"{prediction['under_3_5'] * 100:.1f}%",
+                    )
+
+                with market_col3:
+                    st.metric(
+                        "BTTS — Yes",
+                        f"{prediction['btts_yes'] * 100:.1f}%",
+                    )
+
+                # ------------------------------------------
+                # INITIAL INTELLIGENCE FILTER
+                # ------------------------------------------
+
+                def evidence_is_sufficient(report):
+
+                    status = str(
+                        report.get("Evidence Status", "")
+                    ).upper()
+
+                    limitations = str(
+                        report.get("Limitations", "")
+                    ).strip().lower()
+
+                    no_limitations = limitations in (
+                        "",
+                        "none",
+                        "none detected",
+                        "nan",
+                    )
+
+                    return (
+                        "MET" in status
+                        and no_limitations
+                    )
+
+                home_ready = evidence_is_sufficient(home_report)
+                away_ready = evidence_is_sufficient(away_report)
+
+                st.markdown("### Intelligence Assessment")
+
+                if home_ready and away_ready:
+
+                    st.success(
+                        "INITIAL EVIDENCE REQUIREMENTS MET"
+                    )
+
+                    st.write(
+                        "Both teams meet the current initial "
+                        "evidence requirements. The fixture can "
+                        "proceed to further confidence assessment."
+                    )
+
+                else:
+
+                    st.warning(
+                        "ABSTAIN — INSUFFICIENT EVIDENCE"
+                    )
+
+                    if not home_ready:
+                        st.write(
+                            f"• {home_team}: evidence requirements "
+                            "not fully met."
+                        )
+
+                    if not away_ready:
+                        st.write(
+                            f"• {away_team}: evidence requirements "
+                            "not fully met."
+                        )
+
+                st.caption(
+                    "Important: V1.9 probabilities are model outputs, "
+                    "not confidence ratings or guarantees."
+                )
+
+            except Exception as error:
+
+                st.error("Fixture analysis encountered an error.")
+                st.exception(error)
+
     # ----------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
     # ----------------------------------------------
