@@ -7,10 +7,15 @@ import streamlit as st
 from data_sources import (
     LEAGUES,
     LEAGUE_FLAGS,
-    fetch_automatic_data,
     fetch_feeder_data,
+    fetch_automatic_raw_data,
     normalize_csv,
     merge_uploaded,
+)
+
+from data_intelligence import (
+    audit_raw_data,
+    format_audit_report,
 )
 
 from tsukuyomi_engine import TsukuyomiV19
@@ -230,6 +235,58 @@ st.sidebar.caption(
 
 
 # --------------------------------------------------
+# DATA INTELLIGENCE DISPLAY
+# --------------------------------------------------
+
+def show_audit_report(report):
+
+    st.markdown(
+        f"#### {report['label']}"
+    )
+
+    summary = format_audit_report(report)
+
+    st.dataframe(
+        summary,
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    if report["status"] == "CLEAN":
+        st.success(
+            f"{report['label']}: No raw-data issues detected."
+        )
+
+    elif report["status"] == "WARNING":
+
+        st.warning(
+            f"{report['label']}: Data-quality issues detected."
+        )
+
+    else:
+
+        st.error(
+            f"{report['label']}: Audit failed."
+        )
+
+    if report["issues"]:
+
+        with st.expander(
+            f"View {report['label']} audit findings"
+        ):
+
+            for issue in report["issues"]:
+                st.write(f"• {issue}")
+
+    if report["missing_columns"]:
+
+        st.error(
+            "Missing columns: "
+            + ", ".join(report["missing_columns"])
+        )
+
+
+# --------------------------------------------------
 # MAIN APPLICATION
 # --------------------------------------------------
 
@@ -242,11 +299,13 @@ try:
     promoted_previous = None
 
     try:
+
         promoted_previous = fetch_feeder_data(
             selected_league
         )
 
     except Exception as error:
+
         st.warning(
             f"Promotion feeder data could not be loaded: {error}"
         )
@@ -255,37 +314,53 @@ try:
         promoted_previous is not None
         and not promoted_previous.empty
     ):
+
         st.sidebar.success(
             "Promotion bridge: feeder history loaded."
         )
+
     else:
+
         st.sidebar.info(
             "Promotion bridge: no feeder history assigned "
             "to this competition."
         )
 
     # ----------------------------------------------
-    # DATA LOADING
+    # RAW DATA VARIABLES
     # ----------------------------------------------
 
-    previous = None
-    current = None
+    previous_raw = None
+    current_raw = None
+    supplement_raw = None
+
+    # ----------------------------------------------
+    # DATA LOADING
+    # ----------------------------------------------
 
     if data_mode == "Automatic":
 
         with st.spinner("Loading league data..."):
-            previous, current = fetch_automatic_data(
-                selected_league
+
+            previous_raw, current_raw = (
+                fetch_automatic_raw_data(
+                    selected_league
+                )
             )
 
     elif data_mode == "Automatic + Manual Supplement":
 
         with st.spinner("Loading automatic league data..."):
-            previous, current = fetch_automatic_data(
-                selected_league
+
+            previous_raw, current_raw = (
+                fetch_automatic_raw_data(
+                    selected_league
+                )
             )
 
-        st.subheader("Upload Current Season Supplement")
+        st.subheader(
+            "Upload Current Season Supplement"
+        )
 
         supplement_file = st.file_uploader(
             "Upload additional current-season CSV",
@@ -295,13 +370,8 @@ try:
 
         if supplement_file is not None:
 
-            supplement = normalize_csv(
-                pd.read_csv(supplement_file)
-            )
-
-            current = merge_uploaded(
-                current,
-                supplement,
+            supplement_raw = pd.read_csv(
+                supplement_file
             )
 
     elif data_mode == "Manual Only":
@@ -325,19 +395,19 @@ try:
             and current_file is not None
         ):
 
-            previous = normalize_csv(
-                pd.read_csv(previous_file)
+            previous_raw = pd.read_csv(
+                previous_file
             )
 
-            current = normalize_csv(
-                pd.read_csv(current_file)
+            current_raw = pd.read_csv(
+                current_file
             )
 
     # ----------------------------------------------
-    # DATA VALIDATION
+    # DATA AVAILABILITY
     # ----------------------------------------------
 
-    if previous is None or current is None:
+    if previous_raw is None or current_raw is None:
 
         st.info(
             "Upload or load both previous-season and "
@@ -346,8 +416,68 @@ try:
 
         st.stop()
 
-    previous = normalize_csv(previous)
-    current = normalize_csv(current)
+    # ----------------------------------------------
+    # PHASE 1: RAW DATA INTELLIGENCE
+    # ----------------------------------------------
+
+    st.divider()
+
+    st.subheader(
+        "🧠 Phase 1 — Data Intelligence"
+    )
+
+    st.caption(
+        "Raw records are inspected before normalization. "
+        "This audit does not modify V1.9 calculations."
+    )
+
+    previous_audit = audit_raw_data(
+        previous_raw,
+        "Previous Season",
+    )
+
+    current_audit = audit_raw_data(
+        current_raw,
+        "Current Season",
+    )
+
+    show_audit_report(previous_audit)
+
+    show_audit_report(current_audit)
+
+    supplement_audit = None
+
+    if supplement_raw is not None:
+
+        supplement_audit = audit_raw_data(
+            supplement_raw,
+            "Manual Supplement",
+        )
+
+        show_audit_report(supplement_audit)
+
+    # ----------------------------------------------
+    # DATA NORMALIZATION
+    # ----------------------------------------------
+
+    previous = normalize_csv(
+        previous_raw
+    )
+
+    current = normalize_csv(
+        current_raw
+    )
+
+    if supplement_raw is not None:
+
+        current = merge_uploaded(
+            current,
+            supplement_raw,
+        )
+
+    # ----------------------------------------------
+    # DATA VALIDATION
+    # ----------------------------------------------
 
     if previous.empty or current.empty:
 
@@ -389,17 +519,20 @@ try:
     # ----------------------------------------------
 
     st.divider()
+
     st.subheader("📊 Data Integrity")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         st.metric(
             "Historical matches",
             len(previous),
         )
 
     with col2:
+
         st.metric(
             "Current season matches",
             len(current),
@@ -446,7 +579,10 @@ try:
     # ----------------------------------------------
 
     st.divider()
-    st.subheader("🌉 Promotion Bridge Diagnostics")
+
+    st.subheader(
+        "🌉 Promotion Bridge Diagnostics"
+    )
 
     try:
 
@@ -515,6 +651,7 @@ try:
     # ----------------------------------------------
 
     st.divider()
+
     st.subheader("🧪 Backtesting Laboratory")
 
     st.write(
@@ -560,45 +697,55 @@ try:
             # BACKTEST PERFORMANCE
             # --------------------------------------
 
-            st.markdown("### Backtest Performance")
+            st.markdown(
+                "### Backtest Performance"
+            )
 
             c1, c2, c3 = st.columns(3)
 
             with c1:
+
                 st.metric(
                     "Matches Tested",
                     metrics["Matches tested"],
                 )
 
             with c2:
+
                 st.metric(
                     "1X2 Accuracy",
                     f'{metrics["1X2 accuracy"]:.2f}%',
                 )
 
             with c3:
+
                 st.metric(
                     "1X2 Brier Score",
                     metrics["1X2 Brier score"],
                 )
 
-            st.markdown("### Market Performance")
+            st.markdown(
+                "### Market Performance"
+            )
 
             c1, c2, c3 = st.columns(3)
 
             with c1:
+
                 st.metric(
                     "Over 2.5 Brier",
                     metrics["Over 2.5 Brier score"],
                 )
 
             with c2:
+
                 st.metric(
                     "Under 3.5 Brier",
                     metrics["Under 3.5 Brier score"],
                 )
 
             with c3:
+
                 st.metric(
                     "BTTS Brier",
                     metrics["BTTS Brier score"],
@@ -614,7 +761,10 @@ try:
             # --------------------------------------
 
             st.divider()
-            st.markdown("## 🔬 Prediction Diagnostics")
+
+            st.markdown(
+                "## 🔬 Prediction Diagnostics"
+            )
 
             st.markdown(
                 "### 1. Home / Draw / Away Performance"
@@ -651,7 +801,9 @@ try:
                 hide_index=True,
             )
 
-            st.markdown("### 4. Incorrect Predictions")
+            st.markdown(
+                "### 4. Incorrect Predictions"
+            )
 
             incorrect = diagnostics[
                 "incorrect_predictions"
@@ -667,17 +819,22 @@ try:
             ):
 
                 if incorrect.empty:
+
                     st.success(
                         "No incorrect predictions."
                     )
+
                 else:
+
                     st.dataframe(
                         incorrect,
                         use_container_width=True,
                         hide_index=True,
                     )
 
-            st.markdown("### 5. Skipped Fixtures")
+            st.markdown(
+                "### 5. Skipped Fixtures"
+            )
 
             skipped = diagnostics[
                 "skipped_fixtures"
@@ -693,10 +850,13 @@ try:
             ):
 
                 if skipped.empty:
+
                     st.success(
                         "No fixtures were skipped."
                     )
+
                 else:
+
                     st.dataframe(
                         skipped,
                         use_container_width=True,
@@ -726,6 +886,7 @@ try:
     # ----------------------------------------------
 
     st.divider()
+
     st.subheader("🔮 Match Prediction")
 
     if len(teams) < 2:
@@ -765,153 +926,4 @@ try:
 
     if st.button(
         "🌙 ANALYSE FIXTURE",
-        use_container_width=True,
-    ):
-
-        try:
-
-            with st.spinner(
-                "Tsukuyomi is analysing the fixture..."
-            ):
-
-                engine = TsukuyomiV19(
-                    previous=previous,
-                    current=current,
-                    promoted_previous=promoted_previous,
-                )
-
-                result = engine.predict(
-                    home_team,
-                    away_team,
-                )
-
-            st.divider()
-            st.subheader("📈 Prediction Results")
-
-            # --------------------------------------
-            # 1X2 PROBABILITIES
-            # --------------------------------------
-
-            st.markdown(
-                "### Match Result Probabilities"
-            )
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    "Home Win",
-                    f"{result['home_win'] * 100:.2f}%",
-                )
-
-            with c2:
-                st.metric(
-                    "Draw",
-                    f"{result['draw'] * 100:.2f}%",
-                )
-
-            with c3:
-                st.metric(
-                    "Away Win",
-                    f"{result['away_win'] * 100:.2f}%",
-                )
-
-            # --------------------------------------
-            # EXPECTED GOALS
-            # --------------------------------------
-
-            st.markdown("### Expected Goals")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    home_team,
-                    f"{result['home_xg']:.2f} xG",
-                )
-
-            with c2:
-                st.metric(
-                    away_team,
-                    f"{result['away_xg']:.2f} xG",
-                )
-
-            with c3:
-                st.metric(
-                    "Expected Total",
-                    f"{result['home_xg'] + result['away_xg']:.2f}",
-                )
-
-            # --------------------------------------
-            # GOAL MARKETS
-            # --------------------------------------
-
-            st.markdown("### Goal Markets")
-
-            c1, c2, c3 = st.columns(3)
-
-            with c1:
-                st.metric(
-                    "Over 2.5 Goals",
-                    f"{result['over_2_5'] * 100:.2f}%",
-                )
-
-            with c2:
-                st.metric(
-                    "Under 3.5 Goals",
-                    f"{result['under_3_5'] * 100:.2f}%",
-                )
-
-            with c3:
-                st.metric(
-                    "Both Teams To Score",
-                    f"{result['btts_yes'] * 100:.2f}%",
-                )
-
-            st.markdown("### Most Likely Result")
-
-
-            st.markdown("### Most Likely Result")
-
-            st.success(
-                result["most_likely"]
-            )
-
-            st.caption(
-                "Probabilities are model estimates, not guarantees."
-            )
-
-        except Exception as error:
-
-            st.error(
-                "The prediction engine encountered an error."
-            )
-
-            st.exception(error)
-
-
-# --------------------------------------------------
-# APPLICATION ERROR HANDLER
-# --------------------------------------------------
-
-except Exception as error:
-
-    st.error(
-        "Project Tsukuyomi encountered a data or loading error."
-    )
-
-    st.exception(error)
-
-
-# --------------------------------------------------
-# FOOTER
-# --------------------------------------------------
-
-st.divider()
-
-st.caption(
-    "🌙 PROJECT TSUKUYOMI | "
-    "V1.9 Prediction Engine | "
-    "The Art of Football Foresight"
-)
-
+        us
