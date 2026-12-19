@@ -847,15 +847,18 @@ try:
                     promoted_previous=promoted_previous,
                 )
 
+                
                 prediction = fixture_engine.predict(
                     home_team,
                     away_team,
                 )
-confidence_result = assess_fixture_confidence(
-    home_report=home_report,
-    away_report=away_report,
-    prediction=prediction,
-)
+
+                confidence_result = assess_fixture_confidence(
+                    home_report=home_report,
+                    away_report=away_report,
+                    prediction=prediction,
+                )
+
                 st.subheader(
                     f"{home_team} vs {away_team}"
                 )
