@@ -1189,6 +1189,7 @@ except Exception as error:
     st.exception(error)
 
 
+
 # --------------------------------------------------
 # APPLICATION FOOTER
 # --------------------------------------------------
@@ -1198,35 +1199,13 @@ st.divider()
 st.markdown(
     """
     <div style="text-align:center; padding:20px;">
-
-        <div style="
-            font-size:22px;
-            font-weight:900;
-            letter-spacing:3px;
-            color:#e8edf7;
-        ">
-            🌙 PROJECT TSUKUYOMI
-        </div>
-
-        <div style="
-            font-size:11px;
-            letter-spacing:3px;
-            color:#9baac5;
-            margin-top:8px;
-        ">
-            THE ART OF FOOTBALL FORESIGHT
-        </div>
-
-        <div style="
-            font-size:10px;
-            color:#7888a5;
-            margin-top:12px;
-        ">
+        <h2>🌙 PROJECT TSUKUYOMI</h2>
+        <p>THE ART OF FOOTBALL FORESIGHT</p>
+        <small>
             V1.9 Prediction Engine |
             Statistical Intelligence |
             Historical Calibration
-        </div>
-
+        </small>
     </div>
     """,
     unsafe_allow_html=True,
