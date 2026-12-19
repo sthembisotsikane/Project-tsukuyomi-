@@ -166,6 +166,7 @@ st.sidebar.caption(
 # AUDIT REPORT DISPLAY
 # --------------------------------------------------
 
+
 def show_audit_report(report):
 
     if report is None:
@@ -174,10 +175,34 @@ def show_audit_report(report):
 
     formatted_report = format_audit_report(report)
 
-    if formatted_report:
+    if isinstance(formatted_report, pd.DataFrame):
+
+        if not formatted_report.empty:
+
+            st.dataframe(
+                formatted_report,
+                use_container_width=True,
+            )
+
+        else:
+
+            st.success("No raw-data issues detected.")
+
+    elif isinstance(formatted_report, (list, tuple, dict)):
+
+        if len(formatted_report) > 0:
+            st.write(formatted_report)
+        else:
+            st.success("No raw-data issues detected.")
+
+    elif formatted_report is not None and formatted_report != "":
+
         st.write(formatted_report)
+
     else:
+
         st.success("No raw-data issues detected.")
+
 
 
 # --------------------------------------------------
