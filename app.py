@@ -825,23 +825,7 @@ try:
 
                         # ----------------------------------
                         
-                        # PHASE 4.1 — STATISTICAL STRENGTH
-                        # ----------------------------------
-
-                        st.divider()
-
-                        st.markdown(
-                            "### 📊 Phase 4.1 — Statistical Strength"
-                        )
-
-                        statistical = confidence_result.get(
-                            "Statistical Strength",
-                            {},
-                        )
-
-                        if statistical:
-
-                            st.markdown(
+                        
                                 "#### 📊 Statistical Strength"
                             )
 
@@ -885,18 +869,18 @@ try:
                                     "Statistical strength is unavailable."
                                 )
 
-                                            else:
+                        else:
+
+                            st.warning(
+                                "Statistical strength is unavailable."
+                            )
+
+                    else:
 
                         st.warning(
-                            "Statistical strength is unavailable."
+                            "Confidence assessment requires valid "
+                            "V1.9 prediction probabilities."
                         )
-
-                else:
-
-                    st.warning(
-                        "Confidence assessment requires valid "
-                        "V1.9 prediction probabilities."
-                    )
 
     # --------------------------------------------------
     # PROMOTION BRIDGE DIAGNOSTICS
@@ -913,6 +897,7 @@ try:
         st.success(
             "Feeder competition history is available."
         )
+
 
         bridge_col1, bridge_col2 = st.columns(2)
 
