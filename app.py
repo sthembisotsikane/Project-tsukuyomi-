@@ -1035,6 +1035,7 @@ try:
             "because no feeder history was loaded."
         )
 
+ 
     # --------------------------------------------------
     # BACKTESTING LABORATORY
     # --------------------------------------------------
@@ -1103,76 +1104,318 @@ try:
 
                 if isinstance(backtest_metrics, dict):
 
-                    for metric, value in backtest_metrics.items():
+                    metric_columns = st.columns(3)
 
-                        st.write(
-                            f"**{metric}:** {value}"
-                        )
-
-                elif isinstance(backtest_metrics, pd.DataFrame):
-
-                    st.dataframe(
-                        backtest_metrics,
-                        use_container_width=True,
+                    metric_items = list(
+                        backtest_metrics.items()
                     )
+
+                    for index, (metric, value) in enumerate(
+                        metric_items
+                    ):
+
+                        with metric_columns[
+                            index % 3
+                        ]:
+
+                            if isinstance(value, (int, float)):
+
+                                if "accuracy" in metric.lower():
+                                    display_value = f"{value:.2f}%"
+
+                                elif "brier" in metric.lower():
+                                    display_value = f"{value:.4f}"
+
+                                else:
+                                    display_value = str(value)
+
+                            else:
+                                display_value = str(value)
+
+                            st.metric(
+                                label=metric,
+                                value=display_value,
+                            )
 
                 else:
 
-                    st.write(backtest_metrics)
+                    st.warning(
+                        "Backtest metrics could not be displayed."
+                    )
 
                 # --------------------------------------
                 # BACKTEST DIAGNOSTICS
                 # --------------------------------------
 
+                st.divider()
+
                 st.subheader(
                     "🔬 Backtest Diagnostics"
                 )
 
-                if isinstance(diagnostics, pd.DataFrame):
+                if isinstance(diagnostics, dict):
 
-                    st.dataframe(
-                        diagnostics,
-                        use_container_width=True,
+                    outcomes = diagnostics.get(
+                        "outcomes",
+                        pd.DataFrame(),
                     )
 
-                elif isinstance(diagnostics, dict):
+                    confidence = diagnostics.get(
+                        "confidence",
+                        pd.DataFrame(),
+                    )
 
-                    st.json(diagnostics)
+                    team_performance = diagnostics.get(
+                        "team_performance",
+                        pd.DataFrame(),
+                    )
 
-                else:
+                    incorrect_predictions = diagnostics.get(
+                        "incorrect_predictions",
+                        pd.DataFrame(),
+                    )
 
-                    st.write(diagnostics)
+                    skipped_fixtures = diagnostics.get(
+                        "skipped_fixtures",
+                        pd.DataFrame(),
+                    )
 
-                # --------------------------------------
-                # HISTORICAL CALIBRATION
-                # --------------------------------------
+                    # OUTCOME PERFORMANCE
 
-                st.subheader(
-                    "🎯 Historical Calibration"
-                )
+                    st.markdown(
+                        "### 🎯 Outcome Performance"
+                    )
 
-                if isinstance(calibration, pd.DataFrame):
-
-                    if not calibration.empty:
+                    if not outcomes.empty:
 
                         st.dataframe(
-                            calibration,
+                            outcomes,
                             use_container_width=True,
+                            hide_index=True,
                         )
 
                     else:
 
                         st.info(
-                            "No historical calibration results available."
+                            "No outcome diagnostics available."
                         )
 
-                elif isinstance(calibration, dict):
+                    # CONFIDENCE PERFORMANCE
 
-                    st.json(calibration)
+                    st.markdown(
+                        "### 🧠 Confidence Analysis"
+                    )
+
+                    if not confidence.empty:
+
+                        st.dataframe(
+                            confidence,
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+
+                    else:
+
+                        st.info(
+                            "No confidence diagnostics available."
+                        )
+
+                    # TEAM PERFORMANCE
+
+                    st.markdown(
+                        "### 🏟️ Team Performance"
+                    )
+
+                    if not team_performance.empty:
+
+                        st.dataframe(
+                            team_performance,
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+
+                    else:
+
+                        st.info(
+                            "No team performance data available."
+                        )
+
+                    # INCORRECT PREDICTIONS
+
+                    with st.expander(
+                        "❌ View Incorrect Predictions",
+                        expanded=False,
+                    ):
+
+                        if not incorrect_predictions.empty:
+
+                            st.write(
+                                f"Incorrect predictions: "
+                                f"{len(incorrect_predictions)}"
+                            )
+
+                            st.dataframe(
+                                incorrect_predictions,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+
+                        else:
+
+                            st.success(
+                                "No incorrect predictions recorded."
+                            )
+
+                    # SKIPPED FIXTURES
+
+                    with st.expander(
+                        "⚠️ View Skipped Fixtures",
+                        expanded=False,
+                    ):
+
+                        if not skipped_fixtures.empty:
+
+                            st.warning(
+                                f"Skipped fixtures: "
+                                f"{len(skipped_fixtures)}"
+                            )
+
+                            st.dataframe(
+                                skipped_fixtures,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+
+                        else:
+
+                            st.success(
+                                "All eligible fixtures were tested."
+                            )
 
                 else:
 
-                    st.write(calibration)
+                    st.warning(
+                        "Diagnostics data is unavailable."
+                    )
+
+                # --------------------------------------
+                # HISTORICAL CALIBRATION
+                # --------------------------------------
+
+                st.divider()
+
+                st.subheader(
+                    "🎯 Historical Calibration"
+                )
+
+                if isinstance(calibration, dict):
+
+                    summary = calibration.get(
+                        "summary",
+                        {},
+                    )
+
+                    bands = calibration.get(
+                        "bands",
+                        pd.DataFrame(),
+                    )
+
+                    reliability = calibration.get(
+                        "reliability",
+                        pd.DataFrame(),
+                    )
+
+                    # CALIBRATION SUMMARY
+
+                    st.markdown(
+                        "### 📊 Calibration Summary"
+                    )
+
+                    if isinstance(summary, dict) and summary:
+
+                        summary_columns = st.columns(3)
+
+                        summary_items = list(
+                            summary.items()
+                        )
+
+                        for index, (metric, value) in enumerate(
+                            summary_items
+                        ):
+
+                            with summary_columns[
+                                index % 3
+                            ]:
+
+                                if "accuracy" in metric.lower():
+                                    display_value = f"{value:.2f}%"
+
+                                elif "brier" in metric.lower():
+                                    display_value = f"{value:.4f}"
+
+                                else:
+                                    display_value = str(value)
+
+                                st.metric(
+                                    label=metric,
+                                    value=display_value,
+                                )
+
+                    # PROBABILITY BANDS
+
+                    st.markdown(
+                        "### 📈 Probability Calibration Bands"
+                    )
+
+                    if isinstance(bands, pd.DataFrame):
+
+                        if not bands.empty:
+
+                            st.dataframe(
+                                bands,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+
+                        else:
+
+                            st.info(
+                                "No probability band results available."
+                            )
+
+                    # RELIABILITY ANALYSIS
+
+                    st.markdown(
+                        "### 🔍 Reliability Analysis"
+                    )
+
+                    if isinstance(reliability, pd.DataFrame):
+
+                        if not reliability.empty:
+
+                            st.dataframe(
+                                reliability,
+                                use_container_width=True,
+                                hide_index=True,
+                            )
+
+                        else:
+
+                            st.info(
+                                "No reliability results available."
+                            )
+
+                    else:
+
+                        st.info(
+                            "Reliability data is unavailable."
+                        )
+
+                else:
+
+                    st.warning(
+                        "Historical calibration data is unavailable."
+                    )
 
             except Exception as error:
 
@@ -1182,20 +1425,7 @@ try:
 
                 st.exception(error)
 
-# --------------------------------------------------
-# GLOBAL ERROR HANDLING
-# --------------------------------------------------
-
-except Exception as error:
-
-    st.error(
-        "Project Tsukuyomi encountered a data "
-        "or loading error."
-    )
-
-    st.exception(error)
-
-
+ 
 
 # --------------------------------------------------
 # APPLICATION FOOTER
