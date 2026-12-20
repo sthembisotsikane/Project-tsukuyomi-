@@ -698,6 +698,92 @@ try:
                     )
 
                     # ----------------------------------
+                    # PROMOTION TEAM SEEDING DIAGNOSTICS
+                    # ----------------------------------
+
+                    st.divider()
+
+                    st.markdown(
+                        "### 🌉 Promotion Team Seeding Diagnostics"
+                    )
+
+                    promotion_diagnostics = (
+                        fixture_engine.get_promotion_diagnostics()
+                    )
+
+                    if not promotion_diagnostics.empty:
+
+                        successful_seeds = (
+                            promotion_diagnostics["Status"]
+                            == "Successfully seeded"
+                        ).sum()
+
+                        total_candidates = len(
+                            promotion_diagnostics
+                        )
+
+                        diagnostic_col1, diagnostic_col2 = (
+                            st.columns(2)
+                        )
+
+                        diagnostic_col1.metric(
+                            "Teams assessed",
+                            total_candidates,
+                        )
+
+                        diagnostic_col2.metric(
+                            "Successfully seeded",
+                            int(successful_seeds),
+                        )
+
+                        st.markdown(
+                            "#### Team Seeding Report"
+                        )
+
+                        display_columns = [
+                            "Team",
+                            "Status",
+                            "Feeder home matches",
+                            "Feeder away matches",
+                            "Seeded home matches",
+                            "Seeded away matches",
+                        ]
+
+                        available_columns = [
+                            column
+                            for column in display_columns
+                            if column in promotion_diagnostics.columns
+                        ]
+
+                        st.dataframe(
+                            promotion_diagnostics[
+                                available_columns
+                            ],
+                            use_container_width=True,
+                            hide_index=True,
+                        )
+
+                        st.caption(
+                            "Five seeded home matches and five seeded "
+                            "away matches represent the engine's "
+                            "statistical prior, not additional real matches."
+                        )
+
+                        if successful_seeds == 0:
+
+                            st.warning(
+                                "No teams were successfully seeded. "
+                                "Check feeder data and team-name matching."
+                            )
+
+                    else:
+
+                        st.info(
+                            "No promotion candidates were assessed "
+                            "by the prediction engine."
+                        )
+
+                    # ----------------------------------
                     # FIXTURE REPORT
                     # ----------------------------------
 
