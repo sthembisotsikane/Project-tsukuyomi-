@@ -1427,6 +1427,21 @@ try:
 
  
 
+
+# --------------------------------------------------
+# GLOBAL ERROR HANDLING
+# --------------------------------------------------
+
+except Exception as error:
+
+    st.error(
+        "Project Tsukuyomi encountered a data "
+        "or loading error."
+    )
+
+    st.exception(error)
+
+
 # --------------------------------------------------
 # APPLICATION FOOTER
 # --------------------------------------------------
@@ -1447,3 +1462,4 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
