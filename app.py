@@ -793,13 +793,310 @@ try:
                         f"{home_team} vs {away_team}"
                     )
 
+
                     # ----------------------------------
                     # TEAM EVIDENCE COMPARISON
                     # ----------------------------------
 
                     st.markdown(
-                        "### 🧠 Team Evidence Comparison"
+                        "### 🧠 Team Intelligence Profiles"
                     )
+
+                    st.caption(
+                        "Comparative assessment of historical "
+                        "strength, current performance and "
+                        "home/away form."
+                    )
+
+                    def render_team_profile(team_name, report):
+
+                        with st.container(border=True):
+
+                            st.markdown(
+                                f"### ⚽ {team_name}"
+                            )
+
+                            team_status = report.get(
+                                "Team Status",
+                                "Unavailable",
+                            )
+
+                            evidence_status = report.get(
+                                "Evidence Status",
+                                "Unavailable",
+                            )
+
+                            if team_status == "Established":
+                                st.success(team_status)
+                            else:
+                                st.info(team_status)
+
+                            # DATA COVERAGE
+
+                            st.markdown("#### 📊 Data Coverage")
+
+                            coverage = st.columns(3)
+
+                            coverage[0].metric(
+                                "Historical Matches",
+                                report.get(
+                                    "Historical Matches", 0
+                                ),
+                            )
+
+                            coverage[1].metric(
+                                "Current Matches",
+                                report.get(
+                                    "Current Matches", 0
+                                ),
+                            )
+
+                            coverage[2].metric(
+                                "Feeder Matches",
+                                report.get(
+                                    "Feeder Matches", 0
+                                ),
+                            )
+
+                            st.caption(
+                                "Historical assessment: "
+                                + str(
+                                    report.get(
+                                        "Historical Assessment",
+                                        "Unavailable",
+                                    )
+                                )
+                            )
+
+                            st.caption(
+                                "Current assessment: "
+                                + str(
+                                    report.get(
+                                        "Current Assessment",
+                                        "Unavailable",
+                                    )
+                                )
+                            )
+
+                            st.divider()
+
+                            # HOME PERFORMANCE
+
+                            st.markdown(
+                                "#### 🏟️ Home Performance"
+                            )
+
+                            home = st.columns(3)
+
+                            home[0].metric(
+                                "W-D-L",
+                                str(
+                                    report.get(
+                                        "Home W-D-L", "N/A"
+                                    )
+                                ),
+                            )
+
+                            home[1].metric(
+                                "Goals For",
+                                report.get(
+                                    "Home Goals For", 0
+                                ),
+                            )
+
+                            home[2].metric(
+                                "Goals Against",
+                                report.get(
+                                    "Home Goals Against", 0
+                                ),
+                            )
+
+                            home_detail = st.columns(3)
+
+                            home_detail[0].metric(
+                                "Avg Scored",
+                                report.get(
+                                    "Home Average For", 0
+                                ),
+                            )
+
+                            home_detail[1].metric(
+                                "Avg Conceded",
+                                report.get(
+                                    "Home Average Against", 0
+                                ),
+                            )
+
+                            home_detail[2].metric(
+                                "Clean Sheets",
+                                report.get(
+                                    "Home Clean Sheets", 0
+                                ),
+                            )
+
+                            st.caption(
+                                "Recent home matches: "
+                                + str(
+                                    report.get(
+                                        "Recent Home Matches",
+                                        "N/A",
+                                    )
+                                )
+                            )
+
+                            st.divider()
+
+                            # AWAY PERFORMANCE
+
+                            st.markdown(
+                                "#### ✈️ Away Performance"
+                            )
+
+                            away = st.columns(3)
+
+                            away[0].metric(
+                                "W-D-L",
+                                str(
+                                    report.get(
+                                        "Away W-D-L", "N/A"
+                                    )
+                                ),
+                            )
+
+                            away[1].metric(
+                                "Goals For",
+                                report.get(
+                                    "Away Goals For", 0
+                                ),
+                            )
+
+                            away[2].metric(
+                                "Goals Against",
+                                report.get(
+                                    "Away Goals Against", 0
+                                ),
+                            )
+
+                            away_detail = st.columns(3)
+
+                            away_detail[0].metric(
+                                "Avg Scored",
+                                report.get(
+                                    "Away Average For", 0
+                                ),
+                            )
+
+                            away_detail[1].metric(
+                                "Avg Conceded",
+                                report.get(
+                                    "Away Average Against", 0
+                                ),
+                            )
+
+                            away_detail[2].metric(
+                                "Clean Sheets",
+                                report.get(
+                                    "Away Clean Sheets", 0
+                                ),
+                            )
+
+                            st.caption(
+                                "Recent away matches: "
+                                + str(
+                                    report.get(
+                                        "Recent Away Matches",
+                                        "N/A",
+                                    )
+                                )
+                            )
+
+                            st.divider()
+
+                            # EVIDENCE STATUS
+
+                            st.markdown(
+                                "#### 🧠 Intelligence Status"
+                            )
+
+                            st.write(evidence_status)
+
+                            st.write(
+                                "**Data Freshness:**",
+                                report.get(
+                                    "Data Freshness",
+                                    "Unavailable",
+                                ),
+                            )
+
+                            st.write(
+                                "**Days Since Last Match:**",
+                                report.get(
+                                    "Days Since Last Match",
+                                    "Unavailable",
+                                ),
+                            )
+
+                            limitations = report.get(
+                                "Limitations",
+                                [],
+                            )
+
+                            if limitations:
+
+                                st.warning(
+                                    "Limitations: "
+                                    + str(limitations)
+                                )
+
+                            else:
+
+                                st.success(
+                                    "No limitations detected."
+                                )
+
+                            # DETAILED EVIDENCE
+
+                            with st.expander(
+                                "View Complete Team Evidence"
+                            ):
+
+                                st.markdown(
+                                    "**Recent Home Scores**"
+                                )
+
+                                st.write(
+                                    report.get(
+                                        "Home Recent Scores",
+                                        "Unavailable",
+                                    )
+                                )
+
+                                st.markdown(
+                                    "**Recent Away Scores**"
+                                )
+
+                                st.write(
+                                    report.get(
+                                        "Away Recent Scores",
+                                        "Unavailable",
+                                    )
+                                )
+
+                                st.write(
+                                    "**Home Failed To Score:**",
+                                    report.get(
+                                        "Home Failed To Score",
+                                        "N/A",
+                                    ),
+                                )
+
+                                st.write(
+                                    "**Away Failed To Score:**",
+                                    report.get(
+                                        "Away Failed To Score",
+                                        "N/A",
+                                    ),
+                                )
 
                     comparison_col1, comparison_col2 = (
                         st.columns(2)
@@ -807,31 +1104,18 @@ try:
 
                     with comparison_col1:
 
-                        st.markdown(
-                            f"**{home_team}**"
+                        render_team_profile(
+                            home_team,
+                            home_report,
                         )
-
-                        for key, value in home_report.items():
-
-                            if key != "Team":
-
-                                st.write(
-                                    f"{key}: {value}"
-                                )
 
                     with comparison_col2:
 
-                        st.markdown(
-                            f"**{away_team}**"
+                        render_team_profile(
+                            away_team,
+                            away_report,
                         )
 
-                        for key, value in away_report.items():
-
-                            if key != "Team":
-
-                                st.write(
-                                    f"{key}: {value}"
-                                )
 
                     
                     # ----------------------------------
